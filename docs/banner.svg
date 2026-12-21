@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 290" role="img" aria-label="Datzin · De Linux a cloud native con AWS">
+  <rect width="1200" height="290" rx="14" fill="#0D0D0D"/>
+  <path d="M1200 20 1200 160 1070 290 951 290Z" fill="#FF8E3C"/>
+  <path d="M1200 160 1200 290 1070 290Z" fill="#2A2A2A"/>
+  <path d="M814 290 945 163Q965 144 985 163L1116 290Z" fill="#D9376E"/>
+  <g font-family="Arial, sans-serif" fill="#fff">
+    <text x="45" y="49" font-size="25" font-weight="bold">datzin.</text>
+    <text x="45" y="114" font-size="51" font-weight="bold">De Linux a cloud native</text>
+    <text x="45" y="170" font-size="55" font-weight="bold" fill="#FF8E3C">con AWS</text>
+    <text x="45" y="226" font-size="23">Taller intensivo · IT Tickets · 4 sesiones</text>
+    <text x="45" y="259" font-size="18" fill="#ddd">4–7 enero 2027 · Alejandro Zárate</text>
+  </g>
+</svg>

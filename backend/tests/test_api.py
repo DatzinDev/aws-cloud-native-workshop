@@ -1,0 +1,80 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+# Set up isolated local data before importing the application.
+temp = tempfile.TemporaryDirectory()
+os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(temp.name) / "tickets.db")
+os.environ["UPLOAD_DIR"] = str(Path(temp.name) / "uploads")
+os.environ["JWT_SECRET"] = "test-secret-not-for-production-00000000000"
+os.environ["DEMO_USER_PASSWORD"] = "student-test-password"
+os.environ["DEMO_IT_PASSWORD"] = "it-test-password"
+
+from app.main import app
+from app.auth import hash_password
+from app.database import Session, User
+
+
+class TicketTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.client = TestClient(app)
+        cls.client.__enter__()
+        cls.user = cls.login("user@example.com", "student-test-password")
+        cls.it = cls.login("it@example.com", "it-test-password")
+        with Session() as db:
+            db.add(User(email="other@example.com", role="User", password_hash=hash_password("other-test-password")))
+            db.commit()
+        cls.other = cls.login("other@example.com", "other-test-password")
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.client.__exit__(None, None, None)
+        temp.cleanup()
+
+    @classmethod
+    def login(cls, email, password):
+        response = cls.client.post("/api/login", json={"email": email, "password": password})
+        assert response.status_code == 200, response.text
+        return {"Authorization": "Bearer " + response.json()["token"]}
+
+    def new_ticket(self):
+        response = self.client.post("/api/tickets", headers=self.user, json={"subject": "Impresora", "description": "No imprime"})
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()["id"]
+
+    def test_health_and_auth(self):
+        self.assertEqual(self.client.get("/api/health").status_code, 200)
+        self.assertEqual(self.client.get("/api/tickets").status_code, 401)
+        self.assertEqual(self.client.post("/api/login", json={"email": "user@example.com", "password": "invalid"}).status_code, 401)
+
+    def test_ticket_lifecycle(self):
+        self.assertEqual(self.client.post("/api/tickets", headers=self.it, json={"subject": "Prueba", "description": "No permitido"}).status_code, 403)
+        ticket = self.new_ticket()
+        path = f"/api/tickets/{ticket}"
+        self.assertEqual(self.client.get(path, headers=self.other).status_code, 404)
+        self.assertFalse(any(t["id"] == ticket for t in self.client.get("/api/tickets", headers=self.other).json()))
+        self.assertIn(ticket, [t["id"] for t in self.client.get("/api/tickets", headers=self.it).json()])
+        update = {"status": "in_progress", "priority": "high"}
+        self.assertEqual(self.client.patch(path, headers=self.user, json=update).status_code, 403)
+        self.assertEqual(self.client.patch(path, headers=self.it, json=update).status_code, 200)
+        self.assertEqual(self.client.post(path + "/comments", headers=self.it, json={"body": "Lo reviso"}).status_code, 201)
+        self.assertEqual(self.client.post(path + "/attachments", headers=self.user, files={"file": ("evidence.txt", b"Evidence", "text/plain")}).status_code, 201)
+        result = self.client.get(path, headers=self.user).json()
+        self.assertEqual(result["status"], "in_progress")
+        self.assertEqual(result["comments"][0]["body"], "Lo reviso")
+        file_id = result["attachments"][0]["id"]
+        download_path = path + f"/attachments/{file_id}"
+        self.assertEqual(self.client.get(download_path, headers=self.it).content, b"Evidence")
+        self.assertEqual(self.client.get(download_path, headers=self.other).status_code, 404)
+        self.assertEqual(self.client.post(path + "/attachments", headers=self.other, files={"file": ("private.txt", b"no")}).status_code, 404)
+        self.assertEqual(self.client.patch(path, headers=self.it, json={"status": "resolved", "priority": "high"}).json()["status"], "resolved")
+
+    def test_invalid_inputs(self):
+        self.assertEqual(self.client.post("/api/tickets", headers=self.user, json={"subject": " ", "description": "x"}).status_code, 422)
+        path = f"/api/tickets/{self.new_ticket()}"
+        self.assertEqual(self.client.post(path + "/attachments", headers=self.user, files={"file": ("empty.txt", b"")}).status_code, 400)
+        self.assertEqual(self.client.post(path + "/attachments", headers=self.user, files={"file": ("large.txt", b"X" * (10 * 1024 * 1024 + 1))}).status_code, 413)
