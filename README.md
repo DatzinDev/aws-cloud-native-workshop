@@ -15,6 +15,8 @@ Proyecto práctico del taller de Datzin. Un sistema sencillo de tickets de sopor
 | [03 · Cloud native](labs/03-cloud-native/) | Contenedores y autenticación | ECR, ECS Fargate, ALB, CloudFront, Cognito |
 | [04 · Eventos y operación](labs/04-event-driven/) | Procesamiento asíncrono | SQS, Lambda, SES, EventBridge, CloudWatch |
 
+**Material de clase:** [Presentaciones y guiones](docs/presentaciones/). **Continuidad:** [Contexto y pendientes](CLAUDE.md).
+
 > Estado: monolito inicial implementado. Las migraciones y sus plantillas se incorporarán como laboratorios; todavía no han sido ejecutadas en AWS.
 
 ## Ejecutar el monolito
