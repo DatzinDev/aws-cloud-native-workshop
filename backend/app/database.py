@@ -1,6 +1,8 @@
+import json
 import os
 from datetime import datetime, timezone
 
+import boto3
 from sqlalchemy import ForeignKey, String, Text, create_engine
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
@@ -10,13 +12,27 @@ def now():
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-database_url = os.getenv("DATABASE_URL") or URL.create(
-    "postgresql+psycopg",
-    username=os.getenv("DB_USER", "tickets"),
-    password=os.getenv("DB_PASSWORD"),
-    host=os.getenv("DB_HOST", "localhost"),
-    database=os.getenv("DB_NAME", "tickets"),
-)
+def db_credentials():
+    secret_arn = os.getenv("DB_SECRET_ARN")
+    if not secret_arn:
+        return os.getenv("DB_USER", "tickets"), os.getenv("DB_PASSWORD")
+    response = boto3.client("secretsmanager").get_secret_value(SecretId=secret_arn)
+    value = json.loads(response["SecretString"])
+    return value["username"], value["password"]
+
+
+def build_url():
+    username, password = db_credentials()
+    return URL.create(
+        "postgresql+psycopg",
+        username=username,
+        password=password,
+        host=os.getenv("DB_HOST", "localhost"),
+        database=os.getenv("DB_NAME", "tickets"),
+    )
+
+
+database_url = os.getenv("DATABASE_URL") or build_url()
 engine = create_engine(database_url, pool_pre_ping=True)
 Session = sessionmaker(bind=engine)
 

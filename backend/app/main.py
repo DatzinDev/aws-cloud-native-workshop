@@ -1,4 +1,3 @@
-import os
 from contextlib import asynccontextmanager
 from datetime import timedelta, timezone
 from pathlib import Path
@@ -6,7 +5,6 @@ from typing import Literal
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import select
@@ -14,8 +12,8 @@ from sqlalchemy.orm import Session
 
 from .auth import check_password, create_token, get_user, secret, seed_users
 from .database import Attachment, Base, Comment, Session as DBSession, Ticket, User, engine, get_db, now
+from .storage import delete_file, download_response, save_file
 
-UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", "uploads"))
 MAX_FILE_SIZE = 10 * 1024 * 1024
 
 
@@ -23,7 +21,6 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 async def lifespan(app):
     secret()
     Base.metadata.create_all(engine)
-    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     with DBSession() as db:
         seed_users(db)
     yield
@@ -146,22 +143,21 @@ def add_comment(ticket_id: int, data: CommentInput, user: User = Depends(get_use
 
 
 @app.post("/api/tickets/{ticket_id}/attachments", status_code=201)
-async def add_attachment(ticket_id: int, file: UploadFile = File(...), user: User = Depends(get_user), db: Session = Depends(get_db)):
+def add_attachment(ticket_id: int, file: UploadFile = File(...), user: User = Depends(get_user), db: Session = Depends(get_db)):
     accessible_ticket(ticket_id, user, db)
     name = Path((file.filename or "archivo").replace("\\", "/")).name[:255]
-    contents = await file.read(MAX_FILE_SIZE + 1)
+    contents = file.file.read(MAX_FILE_SIZE + 1)
     if len(contents) > MAX_FILE_SIZE:
         raise HTTPException(413, "El archivo supera 10 MB")
     if not contents:
         raise HTTPException(400, "El archivo está vacío")
     key = uuid4().hex
-    path = UPLOAD_DIR / key
-    path.write_bytes(contents)
+    save_file(key, contents)
     try:
         db.add(Attachment(ticket_id=ticket_id, filename=name or "archivo", storage_key=key, size=len(contents)))
         db.commit()
     except Exception:
-        path.unlink(missing_ok=True)
+        delete_file(key)
         raise
     return {"status": "created"}
 
@@ -172,10 +168,10 @@ def download(ticket_id: int, attachment_id: int, user: User = Depends(get_user),
     attachment = db.get(Attachment, attachment_id)
     if not attachment or attachment.ticket_id != ticket_id:
         raise HTTPException(404, "Archivo no encontrado")
-    path = UPLOAD_DIR / attachment.storage_key
-    if not path.is_file():
+    response = download_response(attachment.storage_key, attachment.filename)
+    if response is None:
         raise HTTPException(404, "Archivo no encontrado")
-    return FileResponse(path, filename=attachment.filename, media_type="application/octet-stream")
+    return response
 
 
 # The compiled frontend and API are served by one process in the initial monolith.
