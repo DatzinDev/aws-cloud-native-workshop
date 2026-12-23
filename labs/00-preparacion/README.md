@@ -29,6 +29,28 @@ No crees access keys: la CLI usará credenciales temporales.
 
 > La alerta avisa; **no detiene el gasto**. Al terminar cada sesión, sigue los pasos de limpieza.
 
+### Cuánto cuesta el taller
+
+Estimación por participante en `us-east-1`, sin créditos ni impuestos, eliminando todo al terminar la sesión 4:
+
+| Calendario | Todo encendido | Pausando entre sesiones |
+|---|---:|---:|
+| Días consecutivos | 4 USD | 2 USD |
+| Una sesión por semana | 26 USD | 9 USD |
+
+Lo que más pesa cobra **por hora, aunque nadie use la aplicación**:
+
+| Recurso | USD por hora |
+|---|---:|
+| ALB con sus dos IP públicas | 0.033, más un poco según el tráfico |
+| EC2 `t3.small` con IP pública y disco | 0.028 |
+| RDS `db.t4g.micro` con 20 GB | 0.019 |
+| Tarea de Fargate con IP pública | 0.017 |
+
+Si olvidas limpiar después de la sesión 4, pagarás casi **2 USD al día**. El uso de S3, CloudFront, Cognito, SQS, Lambda, SES y Scheduler en estas prácticas debería sumar centavos o menos.
+
+Pausar significa detener EC2 y RDS y poner ECS en 0 tareas; cada lab lo explica al final. El ALB no se puede detener. Consulta los precios vigentes de [EC2](https://aws.amazon.com/ec2/pricing/on-demand/), [RDS](https://aws.amazon.com/rds/postgresql/pricing/), [ELB](https://aws.amazon.com/elasticloadbalancing/pricing/) y [Fargate](https://aws.amazon.com/fargate/pricing/).
+
 ## 4. Herramientas
 
 | Herramienta | Comprobar | Instalación |
