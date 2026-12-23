@@ -1,21 +1,11 @@
 import json
 import os
-import tempfile
 import unittest
-from pathlib import Path
 from unittest.mock import patch
 
 import boto3
 from botocore.stub import ANY, Stubber
 from fastapi.testclient import TestClient
-
-# Set up isolated local data before importing the application.
-temp = tempfile.TemporaryDirectory()
-os.environ["DATABASE_URL"] = "sqlite:///" + str(Path(temp.name) / "tickets.db")
-os.environ["UPLOAD_DIR"] = str(Path(temp.name) / "uploads")
-os.environ["JWT_SECRET"] = "test-secret-not-for-production-00000000000"
-os.environ["DEMO_USER_PASSWORD"] = "student-test-password"
-os.environ["DEMO_IT_PASSWORD"] = "it-test-password"
 
 from app import storage
 from app.main import app
@@ -42,7 +32,6 @@ class TicketTests(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.client.__exit__(None, None, None)
-        temp.cleanup()
 
     @classmethod
     def login(cls, email, password):
