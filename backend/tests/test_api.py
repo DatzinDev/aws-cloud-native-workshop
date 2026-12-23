@@ -1,8 +1,12 @@
+import json
 import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
+import boto3
+from botocore.stub import ANY, Stubber
 from fastapi.testclient import TestClient
 
 # Set up isolated local data before importing the application.
@@ -13,9 +17,14 @@ os.environ["JWT_SECRET"] = "test-secret-not-for-production-00000000000"
 os.environ["DEMO_USER_PASSWORD"] = "student-test-password"
 os.environ["DEMO_IT_PASSWORD"] = "it-test-password"
 
+from app import storage
 from app.main import app
 from app.auth import hash_password
-from app.database import Session, User
+from app.database import Session, User, db_credentials
+
+
+def aws_client(service, config=None):
+    return boto3.client(service, config=config, region_name="us-east-1", aws_access_key_id="test", aws_secret_access_key="test")
 
 
 class TicketTests(unittest.TestCase):
@@ -85,3 +94,25 @@ class TicketTests(unittest.TestCase):
         path = f"/api/tickets/{self.new_ticket()}"
         self.assertEqual(self.client.post(path + "/attachments", headers=self.user, files={"file": ("empty.txt", b"")}).status_code, 400)
         self.assertEqual(self.client.post(path + "/attachments", headers=self.user, files={"file": ("large.txt", b"X" * (10 * 1024 * 1024 + 1))}).status_code, 413)
+
+    def test_attachment_in_s3(self):
+        path = f"/api/tickets/{self.new_ticket()}"
+        s3 = aws_client("s3", storage.S3_CONFIG)
+        with Stubber(s3) as stub, patch.object(storage, "s3", s3), patch.object(storage, "S3_BUCKET", "bucket"):
+            stub.add_response("put_object", {}, {"Bucket": "bucket", "Key": ANY, "Body": b"Evidence"})
+            response = self.client.post(path + "/attachments", headers=self.user, files={"file": ("año 1.txt", b"Evidence")})
+            self.assertEqual(response.status_code, 201, response.text)
+            stub.assert_no_pending_responses()
+            file_id = self.client.get(path, headers=self.user).json()["attachments"][0]["id"]
+            download_path = path + f"/attachments/{file_id}"
+            self.assertEqual(self.client.get(download_path, headers=self.other).status_code, 404)
+            url = self.client.get(download_path, headers=self.user).json()["url"]
+        self.assertIn("/attachments/", url)
+        self.assertIn("X-Amz-Expires=60", url)
+
+    def test_database_credentials_from_secret(self):
+        client = aws_client("secretsmanager")
+        secret = json.dumps({"username": "tickets", "password": "p@ss/word"})
+        with Stubber(client) as stub, patch.dict(os.environ, {"DB_SECRET_ARN": "arn"}), patch("boto3.client", return_value=client):
+            stub.add_response("get_secret_value", {"SecretString": secret}, {"SecretId": "arn"})
+            self.assertEqual(db_credentials(), ("tickets", "p@ss/word"))

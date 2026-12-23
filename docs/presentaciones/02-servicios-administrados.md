@@ -140,7 +140,7 @@ APIs AWS mediante el rol IAM
 
 **Notas del instructor**
 
-- Las adaptaciones del backend para S3 y Secrets Manager deben estar preparadas para esta práctica; no escribirlas desde cero durante la sesión.
+- El backend ya soporta S3 y Secrets Manager mediante variables de entorno; la base y los adjuntos se copian con `labs/02-managed-services/migrar-datos.sh`.
 - Si la creación de RDS demora, continuar con IAM/S3 y regresar cuando el estado sea Available.
 
 ---
@@ -207,7 +207,7 @@ import {
 
 **Notas del instructor**
 
-- Importar solamente el bucket demo. Revisar que el plan no proponga cambios destructivos; usar bloques/políticas separados para seguridad.
+- Cada alumno importa su bucket con `labs/02-managed-services/importar-bucket`. El instructor muestra ya aplicada la capa completa de `labs/02-managed-services/terraform`. Revisar que el plan no proponga cambios destructivos; usar bloques/políticas separados para seguridad.
 - Evitar guardar valores sensibles como parámetros Terraform de ejemplo: el estado puede contener secretos. El HCL mostrado es solo ilustrativo.
 
 **Fuentes**

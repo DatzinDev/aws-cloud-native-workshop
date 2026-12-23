@@ -89,8 +89,14 @@ function App() {
   async function download(file) {
     await perform(async () => {
       const response = await request('/tickets/' + selected.id + '/attachments/' + file.id, token)
-      const url = URL.createObjectURL(await response.blob())
       const link = document.createElement('a')
+      // With S3 the API answers with a short-lived signed URL instead of the file.
+      if (response.headers.get('Content-Type') === 'application/json') {
+        link.href = (await response.json()).url
+        link.click()
+        return
+      }
+      const url = URL.createObjectURL(await response.blob())
       link.href = url
       link.download = file.filename
       link.click()

@@ -16,7 +16,7 @@ El objetivo es que cada alumno termine con un sistema operativo en AWS y compren
 - Ya existe el monolito funcional de referencia: Python/FastAPI, SQLAlchemy, PostgreSQL, React/Vite, Dockerfile multietapa y Docker Compose. Frontend y API se sirven desde una imagen; adjuntos y base de datos usan volúmenes locales.
 - `backend/app/main.py`: endpoints y lógica del sistema; `database.py`: modelos y DB; `auth.py`: JWT local, autenticación y usuarios demo. `backend/tests/test_api.py`: pruebas de API.
 - `frontend/`: interfaz simple. `compose.yaml` y `.env.example` permiten ejecutar el monolito. Usar datos ficticios y cambiar credenciales fuera del entorno local.
-- `labs/01-ec2/` tiene guía, scripts y Terraform, **sin ensayar en AWS**. `labs/02-*` a `labs/04-*` contienen objetivos y checkpoints, **no laboratorios completos**.
+- `labs/01-ec2/` y `labs/02-managed-services/` tienen guía, scripts y Terraform, **sin ensayar en AWS**. `labs/03-*` y `labs/04-*` contienen objetivos y checkpoints, **no laboratorios completos**.
 - [Presentaciones y guiones](docs/presentaciones/README.md): cuatro decks PDF (38 diapositivas) y Markdown con notas del instructor, comandos, conceptos y fuentes oficiales. Los PDF son copias visuales; los Markdown son guiones editables. Los ejemplos de HCL son ilustrativos.
 - No se ha verificado el despliegue real en AWS ni se han implementado las migraciones/plantillas Terraform; no marcar esas tareas como terminadas. Revisar estado del repo y ejecutar pruebas antes de tocar código.
 
@@ -48,7 +48,8 @@ Usar `python -m pytest`, no `pytest`: así `backend/` queda en la ruta de import
 ## Detalles del código
 
 - El mount de `static` en `main.py` debe quedar después de todas las rutas `/api`; solo existe dentro de la imagen.
-- El motor de base de datos y `UPLOAD_DIR` se resuelven al importar; las pruebas definen el entorno antes de importar `app`.
+- `storage.py` guarda los adjuntos en disco o en S3. Con S3, la descarga devuelve JSON con una URL firmada y `main.jsx` navega a ella.
+- El motor de base de datos y el almacenamiento se resuelven al importar; las pruebas definen el entorno antes de importar `app`.
 - No hay migraciones: `create_all` no modifica tablas existentes. Los usuarios demo ya creados tampoco cambian al editar las contraseñas del entorno.
 - Todo endpoint de un ticket pasa por `accessible_ticket()`, que responde 404 (no 403) ante tickets ajenos para no revelar que existen.
 - Las fechas se guardan en UTC sin zona (`now()`) y se devuelven con zona (`iso()`).
@@ -81,12 +82,12 @@ En cada sesión: 15 min conceptos y arquitectura, 65 min laboratorio guiado en A
 - **Un solo código para las cuatro sesiones:** las variables de entorno activan cada servicio (`DB_SECRET_ARN`, `S3_BUCKET`, `COGNITO_*`, `QUEUE_URL`). Sin ellas, la aplicación se comporta como el monolito local.
 - **Secretos:** la aplicación los lee con su rol, igual en EC2 que en ECS. El secreto lo gestiona el alumno, no RDS, para evitar la rotación automática.
 - **Terraform:** una capa por sesión en `labs/NN-*/terraform/`, con estado local fuera de Git; cada capa lee los outputs de la anterior. Usa nombres y VPC distintos de los recursos manuales y sirve para recuperar una sesión perdida. Única excepción: la demo de `import` del bucket en la sesión 2.
-- **En clase:** los alumnos aplican y destruyen la sesión 1; en las demás ejecutan `plan` y el instructor muestra un entorno ya aplicado.
+- **En clase:** los alumnos aplican y destruyen la sesión 1. Las capas siguientes necesitan el estado de la anterior, así que las aplica el instructor antes de clase; en la sesión 2 los alumnos importan su bucket.
 
 ## Trabajo pendiente — continuar en este orden
 
 1. **Ensayar etapa 01** en AWS, con autorización: seguir la guía como alumno, cronometrarla y corregir lo que no coincida con la consola.
-2. **Etapa 02**: crear RDS privado Single-AZ para práctica, bucket S3 privado, secreto y permisos mínimos. Adaptar el backend para almacenamiento S3 y lectura/inyección de secretos manteniendo una ruta local simple. Documentar migración o restauración de datos, probar adjuntos/roles y reinicio. Preparar script o comandos de demo.
+2. **Ensayar etapa 02** en AWS, con autorización, a continuación de la etapa 01.
 3. **Etapa 03**: preparar ECR, tareas Fargate y acceso mediante ALB/CloudFront. Integrar Cognito User Pool (grupos User/IT, app client adecuado, redirect/callback); validar issuer, expiración, firma, uso del token y audiencia/client_id según tipo, además de rol y propiedad de tickets en backend. Nunca confiar en el rol enviado por frontend. Documentar health check, task role vs execution role, red y conectividad al RDS/S3/secreto. Preparar código y configuración antes de clase.
 4. **Etapa 04**: publicar eventos en SQS desde API, Lambda worker de SES, DLQ, reintentos e idempotencia; definir contrato simple de mensaje. Programar un schedule por ticket y eliminarlo/cancelarlo al resolver; tratar carrera cerca del vencimiento y definir verificación de estado antes de recordatorios (o explicitar la limitación del demo). No usar datos reales ni destinatarios no verificados. Mostrar CloudWatch. CI/CD es una demo conceptual de GitHub Actions con OIDC, ECR e implementación de nueva revisión ECS, no requisito que todos implementen.
 5. **IaC**: una plantilla o configuración legible por etapa, variables y outputs. Seguir la estrategia de capas y estado descrita arriba; no ejecutar apply sobre recursos manuales sin adopción explícita o un entorno de demo separado. Mantener estado, credenciales y secretos fuera de Git. Revisar `terraform fmt`, `validate` y `plan`; documentar costos y cleanup.

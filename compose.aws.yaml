@@ -1,0 +1,16 @@
+# Session 2: the same app on EC2, with RDS, S3 and Secrets Manager instead of local services.
+services:
+  app:
+    build: .
+    environment:
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      DB_HOST: ${DB_HOST:?Agrega DB_HOST a .env}
+      DB_NAME: ${POSTGRES_DB}
+      DB_SECRET_ARN: ${DB_SECRET_ARN:?Agrega DB_SECRET_ARN a .env}
+      PGSSLMODE: require
+      S3_BUCKET: ${S3_BUCKET:?Agrega S3_BUCKET a .env}
+      JWT_SECRET: ${JWT_SECRET}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD}
+      DEMO_IT_PASSWORD: ${DEMO_IT_PASSWORD}
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:8000"
