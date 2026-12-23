@@ -8,6 +8,6 @@
 - Despliegue: construir la imagen y arrancar PostgreSQL y la aplicación.
 - Validación: iniciar sesión con User, crear un ticket, añadir un adjunto y resolverlo con IT.
 
-El acceso debe realizarse mediante una conexión controlada (por ejemplo, port forwarding con Session Manager); no publicar las credenciales de demo.
+El acceso debe realizarse mediante un túnel SSH, permitido solo desde la IP del participante; no publicar las credenciales de demo.
 
 **Checkpoint:** aplicación operativa en EC2. Las instrucciones AWS se completarán tras probar el laboratorio.

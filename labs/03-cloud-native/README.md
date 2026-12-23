@@ -3,10 +3,10 @@
 **Objetivo:** sustituir la VM por un servicio de contenedores.
 
 - ECR: publicar la imagen del backend.
-- ECS/Fargate y ALB: desplegar la API. Usar Express Mode en el taller.
-- S3 y CloudFront: distribuir el frontend desde un bucket privado.
+- ECS/Fargate y ALB: crear task definition, service y balanceador para la misma imagen, que incluye API y frontend.
+- CloudFront: dar acceso HTTPS delante del ALB.
 - Cognito: delegar el inicio de sesión y validar tokens en FastAPI.
 
 **Checkpoint:** aplicación autenticada y disponible mediante HTTPS.
 
-Pendiente: adaptación de Cognito, frontend independiente y plantilla validada.
+Pendiente: adaptación de Cognito y plantilla validada.
