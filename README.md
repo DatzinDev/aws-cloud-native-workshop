@@ -18,7 +18,7 @@ Proyecto práctico del taller de Datzin. Un sistema sencillo de tickets de sopor
 
 **Material de clase:** [Presentaciones y guiones](docs/presentaciones/). **Continuidad:** [Contexto y pendientes](CLAUDE.md).
 
-> Estado: monolito inicial implementado. Las migraciones y sus plantillas se incorporarán como laboratorios; todavía no han sido ejecutadas en AWS.
+> Estado: los cuatro laboratorios están escritos y probados en un emulador; todavía no se han ensayado en una cuenta real de AWS.
 
 ## Ejecutar el monolito
 
