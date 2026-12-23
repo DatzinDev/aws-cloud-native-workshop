@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from datetime import timedelta, timezone
 from pathlib import Path
@@ -10,12 +11,13 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth
+from . import auth, notifications
 from .auth import check_password, create_token, get_user, secret, seed_users
 from .database import Attachment, Base, Comment, Session as DBSession, Ticket, User, engine, get_db, now
 from .storage import delete_file, download_response, save_file
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
+TICKET_DUE_MINUTES = int(os.getenv("TICKET_DUE_MINUTES", "1440"))
 
 
 @asynccontextmanager
@@ -122,10 +124,11 @@ def list_tickets(user: User = Depends(get_user), db: Session = Depends(get_db)):
 def create_ticket(data: TicketInput, user: User = Depends(get_user), db: Session = Depends(get_db)):
     if user.role != "User":
         raise HTTPException(403, "Solo User puede crear solicitudes")
-    ticket = Ticket(**data.model_dump(), user_id=user.id, due_at=now() + timedelta(hours=24))
+    ticket = Ticket(**data.model_dump(), user_id=user.id, due_at=now() + timedelta(minutes=TICKET_DUE_MINUTES))
     db.add(ticket)
     db.commit()
     db.refresh(ticket)
+    notifications.ticket_created(ticket)
     return ticket_data(ticket)
 
 
@@ -152,6 +155,8 @@ def update_ticket(ticket_id: int, data: TicketUpdate, user: User = Depends(get_u
     ticket.status = data.status
     ticket.priority = data.priority
     db.commit()
+    if ticket.status == "resolved":
+        notifications.ticket_resolved(ticket)
     return ticket_data(ticket)
 
 

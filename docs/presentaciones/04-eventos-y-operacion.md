@@ -144,8 +144,8 @@ ECS/API y EventBridge Scheduler → SQS → Lambda → SES. SQS deriva mensajes 
 
 **Notas del instructor**
 
-- Preparar el cambio de aplicación para publicar a SQS y gestionar schedules, más el código Lambda. Probar con datos ficticios.
-- Demo de error: destinatario de prueba no válido o función de test que lanza excepción; usar cola de laboratorio para no afectar otros sistemas.
+- La aplicación ya publica en SQS y gestiona los schedules mediante variables de entorno; el worker está en `labs/04-event-driven/lambda`. `TICKET_DUE_MINUTES` acerca el vencimiento para la demo.
+- Demo de error: enviar a la cola un mensaje con `type` desconocido. Tarda unos 90 segundos en llegar a la DLQ.
 
 ---
 
@@ -235,6 +235,7 @@ Infraestructura: Terraform plan y revisión de cambios, de forma separada del de
 **Notas del instructor**
 
 - Explicar OIDC para evitar claves AWS permanentes en GitHub. El role trust policy debe limitar repositorio y branch/environment.
+- Mostrar `labs/04-event-driven/deploy.example.yml`.
 - Pipeline futuro: pruebas, build, push, registrar task definition y actualizar servicio; comprobar despliegue y salud.
 
 **Fuentes**
