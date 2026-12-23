@@ -99,7 +99,7 @@ Docker build → ECR → task definition → ECS service. Task role y execution 
 
 **Notas del instructor**
 
-- Distinguir task execution role (agente ECS, ECR, logs y secretos inyectados) de task role (llamadas AWS desde el código).
+- Distinguir task execution role (agente ECS, ECR y logs) de task role (llamadas AWS desde el código). Nuestra aplicación lee el secreto con el task role; ECS también podría inyectarlo con el execution role.
 - El laboratorio crea una tarea para minimizar consumo, no pretende demostrar alta disponibilidad real.
 
 **Fuentes**
@@ -146,17 +146,18 @@ Docker build → ECR → task definition → ECS service. Task role y execution 
 *65 min de práctica; Cognito y CloudFront con apoyo del instructor*
 
 1. **ECR**: Crear repositorio y publicar la imagen con CLI (ver siguiente diapositiva).
-2. **Task definition**: Seleccionar Fargate, imagen, CPU, memoria, puerto y roles.
-3. **ALB**: Crear listener, target group IP y health check.
-4. **ECS service**: Desplegar una tarea y revisar eventos y estado saludable.
-5. **Cognito / CloudFront**: Configurar User Pool, app client, grupos y callback. Demo guiada.
+2. **ALB**: Crear listener, target group IP y health check.
+3. **Cognito / CloudFront**: Configurar User Pool, app client, grupos y callback. Demo guiada.
+4. **Task definition**: Seleccionar Fargate, imagen, CPU, memoria, puerto y roles.
+5. **ECS service**: Desplegar una tarea y revisar eventos y estado saludable.
 6. **Prueba**: Login User e IT, ticket, adjunto y resolución por HTTPS.
 
 > Si la distribución tarda, validar primero el ALB; mantener el flujo Cognito como demo.
 
 **Notas del instructor**
 
-- El código de integración con Cognito y la imagen deben estar preparados antes de la sesión. Evitar construirla en directo.
+- El orden importa: la task definition necesita los valores de Cognito, y Cognito, el dominio de CloudFront.
+- El backend ya soporta Cognito mediante variables de entorno. Pedir a los alumnos que construyan la imagen antes de clase; en directo solo se publica.
 - Usar DB privada y permitir 5432 desde SG de ECS además del EC2 previo hasta completar la migración. Retirar el acceso anterior una vez confirmado.
 
 ---
