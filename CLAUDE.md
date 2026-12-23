@@ -16,7 +16,7 @@ El objetivo es que cada alumno termine con un sistema operativo en AWS y compren
 - Ya existe el monolito funcional de referencia: Python/FastAPI, SQLAlchemy, PostgreSQL, React/Vite, Dockerfile multietapa y Docker Compose. Frontend y API se sirven desde una imagen; adjuntos y base de datos usan volúmenes locales.
 - `backend/app/main.py`: endpoints y lógica del sistema; `database.py`: modelos y DB; `auth.py`: JWT local, autenticación y usuarios demo. `backend/tests/test_api.py`: pruebas de API.
 - `frontend/`: interfaz simple. `compose.yaml` y `.env.example` permiten ejecutar el monolito. Usar datos ficticios y cambiar credenciales fuera del entorno local.
-- `labs/01-ec2/` a `labs/04-event-driven/` contienen objetivos y checkpoints, **no laboratorios completos**.
+- `labs/01-ec2/` tiene guía, scripts y Terraform, **sin ensayar en AWS**. `labs/02-*` a `labs/04-*` contienen objetivos y checkpoints, **no laboratorios completos**.
 - [Presentaciones y guiones](docs/presentaciones/README.md): cuatro decks PDF (38 diapositivas) y Markdown con notas del instructor, comandos, conceptos y fuentes oficiales. Los PDF son copias visuales; los Markdown son guiones editables. Los ejemplos de HCL son ilustrativos.
 - No se ha verificado el despliegue real en AWS ni se han implementado las migraciones/plantillas Terraform; no marcar esas tareas como terminadas. Revisar estado del repo y ejecutar pruebas antes de tocar código.
 
@@ -85,7 +85,7 @@ En cada sesión: 15 min conceptos y arquitectura, 65 min laboratorio guiado en A
 
 ## Trabajo pendiente — continuar en este orden
 
-1. **Ensayar etapa 01**: ejecutar pruebas locales, construir Docker, documentar consola paso a paso con región, VPC de dos AZ (subnets públicas y privadas), rutas, SG, rol, EC2 Amazon Linux 2023 y conexión controlada. Completar comandos CLI, Terraform reproducible y checkpoint.
+1. **Ensayar etapa 01** en AWS, con autorización: seguir la guía como alumno, cronometrarla y corregir lo que no coincida con la consola.
 2. **Etapa 02**: crear RDS privado Single-AZ para práctica, bucket S3 privado, secreto y permisos mínimos. Adaptar el backend para almacenamiento S3 y lectura/inyección de secretos manteniendo una ruta local simple. Documentar migración o restauración de datos, probar adjuntos/roles y reinicio. Preparar script o comandos de demo.
 3. **Etapa 03**: preparar ECR, tareas Fargate y acceso mediante ALB/CloudFront. Integrar Cognito User Pool (grupos User/IT, app client adecuado, redirect/callback); validar issuer, expiración, firma, uso del token y audiencia/client_id según tipo, además de rol y propiedad de tickets en backend. Nunca confiar en el rol enviado por frontend. Documentar health check, task role vs execution role, red y conectividad al RDS/S3/secreto. Preparar código y configuración antes de clase.
 4. **Etapa 04**: publicar eventos en SQS desde API, Lambda worker de SES, DLQ, reintentos e idempotencia; definir contrato simple de mensaje. Programar un schedule por ticket y eliminarlo/cancelarlo al resolver; tratar carrera cerca del vencimiento y definir verificación de estado antes de recordatorios (o explicitar la limitación del demo). No usar datos reales ni destinatarios no verificados. Mostrar CloudWatch. CI/CD es una demo conceptual de GitHub Actions con OIDC, ECR e implementación de nueva revisión ECS, no requisito que todos implementen.

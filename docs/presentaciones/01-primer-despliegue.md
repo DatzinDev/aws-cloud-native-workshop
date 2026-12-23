@@ -160,8 +160,8 @@ Navegador → túnel SSH → React + FastAPI → PostgreSQL y volumen de adjunto
 
 **Notas del instructor**
 
-- Instalar Docker/Compose con instrucciones del sistema operativo elegido y clonar el repositorio autenticándose de forma segura. No copiar un token al historial.
-- Usar cp .env.example .env, reemplazar credenciales de demo y docker compose up --build -d. No dejar secretos en comandos compartidos.
+- El repositorio es público: se clona sin credenciales. Instalar Docker y Compose con `labs/01-ec2/instalar-docker.sh`.
+- Generar el .env con `labs/01-ec2/crear-env.sh` y ejecutar docker compose up --build -d. No dejar secretos en comandos compartidos.
 
 ---
 
@@ -226,8 +226,8 @@ resource "aws_instance" "tickets" {
 
 **Notas del instructor**
 
-- Mostrar una plantilla completa en el ensayo, con red, security group, tags, IAM y variables. El fragmento no basta para un despliegue.
-- Mostrar plan en un entorno de demostración o crear recurso efímero. No aplicar sobre los recursos manuales sin importar.
+- Mostrar la plantilla completa de `labs/01-ec2/terraform`. El fragmento no basta para un despliegue.
+- Los alumnos aplican la plantilla, que crea un entorno separado, y lo destruyen al terminar. No aplicar sobre los recursos manuales.
 
 **Fuentes**
 
