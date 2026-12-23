@@ -29,6 +29,8 @@ def hash_password(password: str):
 
 
 def check_password(password, stored):
+    if not stored:
+        return False
     salt, expected = stored.split(":")
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 600_000)
     return hmac.compare_digest(digest.hex(), expected)

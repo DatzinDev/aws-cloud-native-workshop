@@ -25,7 +25,7 @@ services:
       DEMO_IT_PASSWORD: ${DEMO_IT_PASSWORD}
       UPLOAD_DIR: /data/uploads
     ports:
-      - "${BIND_ADDRESS:-127.0.0.1}:8080:8000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:8000"
     volumes:
       - uploads:/data/uploads
     depends_on:
