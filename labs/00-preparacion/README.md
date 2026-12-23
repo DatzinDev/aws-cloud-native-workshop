@@ -55,7 +55,7 @@ El ARN debe terminar en `user/taller`.
 [`comprobar-cuenta.sh`](comprobar-cuenta.sh) crea un load balancer, un clúster de ECS vacío y una distribución de CloudFront deshabilitada, y los elimina al terminar. El load balancer se cobra por hora, por lo que el costo debería ser de centavos o menos.
 
 ```bash
-git clone https://github.com/zamax14/aws-cloud-native-workshop.git
+git clone https://github.com/DatzinDev/aws-cloud-native-workshop.git
 cd aws-cloud-native-workshop
 ./labs/00-preparacion/comprobar-cuenta.sh
 ```

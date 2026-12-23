@@ -102,7 +102,7 @@ Dentro de la instancia:
 
 ```bash
 sudo dnf install -y git
-git clone https://github.com/zamax14/aws-cloud-native-workshop.git app
+git clone https://github.com/DatzinDev/aws-cloud-native-workshop.git app
 ./app/labs/01-ec2/instalar-docker.sh
 exit
 ```

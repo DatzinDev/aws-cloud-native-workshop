@@ -60,7 +60,7 @@ Guion editable de la presentación, con el contenido y las notas del instructor.
 
 **Fuentes**
 
-- https://github.com/zamax14/aws-cloud-native-workshop
+- https://github.com/DatzinDev/aws-cloud-native-workshop
 
 ---
 
@@ -141,7 +141,7 @@ Navegador → túnel SSH → React + FastAPI → PostgreSQL y volumen de adjunto
 
 **Fuentes**
 
-- https://github.com/zamax14/aws-cloud-native-workshop
+- https://github.com/DatzinDev/aws-cloud-native-workshop
 
 ---
 
