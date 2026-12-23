@@ -1,8 +1,8 @@
 # Sesión 03 — Aplicaciones cloud native
 
-**6 de enero de 2027 | 18:00–20:00 h (Guadalajara) | Alejandro Zárate · Datzin**
+**Alejandro Zárate · Datzin**
 
-[Presentación en PDF](03-cloud-native.pdf) · [Original editable](https://chatgpt.com/space/page_5f7cea9ed9f48191a19cf305d8a97f7b)
+[Presentación en PDF](03-cloud-native.pdf)
 
 Guion editable de la presentación, con el contenido y las notas del instructor. Los diagramas se describen como relaciones lógicas; la composición visual se conserva en el PDF. Los ejemplos de CLI y Terraform son material didáctico, no un laboratorio ya validado.
 
@@ -243,7 +243,7 @@ aws_cognito_user_pool
 - CloudFront, Cognito y ECR dependen del uso y configuración.
 - Retira EC2 cuando el servicio nuevo funcione; conserva datos necesarios.
 
-> Mañana: separar correo y recordatorios del flujo de solicitudes.
+> Próxima sesión: separar correo y recordatorios del flujo de solicitudes.
 
 **Notas del instructor**
 

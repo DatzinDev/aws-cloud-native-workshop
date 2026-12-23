@@ -1,7 +1,7 @@
 # Presentaciones del taller
 
 **Datzin · De Linux a cloud native con AWS** — Alejandro Zárate  
-4–7 de enero de 2027 · 18:00–20:00 (Guadalajara)
+Cuatro sesiones de 2 horas
 
 | Sesión | Diapositivas | Presentación | Guion y notas |
 |---|---:|---|---|
@@ -10,6 +10,6 @@
 | 03 · Aplicaciones cloud native | 9 | [PDF](03-cloud-native.pdf) | [Markdown](03-cloud-native.md) |
 | 04 · Eventos y operación | 10 | [PDF](04-eventos-y-operacion.pdf) | [Markdown](04-eventos-y-operacion.md) |
 
-Los PDF conservan visualmente las diapositivas originales en 16:9; se generaron a partir de sus renderizados, por lo que el texto no es editable ni seleccionable. Los Markdown incluyen el contenido, los diagramas descritos, comandos, notas del instructor, fuentes y enlaces a los decks originales editables.
+Los PDF conservan visualmente las diapositivas originales en 16:9; se generaron a partir de sus renderizados, por lo que el texto no es editable ni seleccionable. Los Markdown incluyen el contenido, los diagramas descritos, comandos, notas del instructor y fuentes.
 
 Dinámica por sesión: 15 min de conceptos, 65 min de consola, 15 min de CLI, 20 min de Terraform y 5 min de validación. Los laboratorios y los recursos Terraform completos todavía deben implementarse y ensayarse. Consulta [CLAUDE.md](../../CLAUDE.md) para el contexto de continuidad.

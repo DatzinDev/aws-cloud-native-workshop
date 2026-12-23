@@ -1,8 +1,8 @@
 # Sesión 04 — Eventos y operación
 
-**7 de enero de 2027 | 18:00–20:00 h (Guadalajara) | Alejandro Zárate · Datzin**
+**Alejandro Zárate · Datzin**
 
-[Presentación en PDF](04-eventos-y-operacion.pdf) · [Original editable](https://chatgpt.com/space/page_9643234300c8819194f3d77c98110817)
+[Presentación en PDF](04-eventos-y-operacion.pdf)
 
 Guion editable de la presentación, con el contenido y las notas del instructor. Los diagramas se describen como relaciones lógicas; la composición visual se conserva en el PDF. Los ejemplos de CLI y Terraform son material didáctico, no un laboratorio ya validado.
 

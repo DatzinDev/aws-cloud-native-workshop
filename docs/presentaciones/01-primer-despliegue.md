@@ -1,8 +1,8 @@
 # Sesión 01 — Primer despliegue en AWS
 
-**4 de enero de 2027 | 18:00–20:00 h (Guadalajara) | Alejandro Zárate · Datzin**
+**Alejandro Zárate · Datzin**
 
-[Presentación en PDF](01-primer-despliegue.pdf) · [Original editable](https://chatgpt.com/space/page_454290dbef288191bbcd301b81f3ac34)
+[Presentación en PDF](01-primer-despliegue.pdf)
 
 Guion editable de la presentación, con el contenido y las notas del instructor. Los diagramas se describen como relaciones lógicas; la composición visual se conserva en el PDF. Los ejemplos de CLI y Terraform son material didáctico, no un laboratorio ya validado.
 
@@ -251,7 +251,7 @@ resource "aws_instance" "tickets" {
 - Detén EC2 si no necesitas mantenerla activa; revisa los recursos que siguen facturando.
 - Conserva la VPC y los datos para la sesión 2.
 
-> Mañana: la misma instancia, pero con PostgreSQL y adjuntos externos.
+> Próxima sesión: la misma instancia, pero con PostgreSQL y adjuntos externos.
 
 **Notas del instructor**
 
