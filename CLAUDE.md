@@ -12,7 +12,7 @@ El objetivo es que cada alumno termine con un sistema operativo en AWS y compren
 
 ## Repositorio y estado actual
 
-- Repo: `zamax14/aws-cloud-native-workshop`. Lee primero [README.md](README.md).
+- Repo: `DatzinDev/aws-cloud-native-workshop`. Lee primero [README.md](README.md).
 - Ya existe el monolito funcional de referencia: Python/FastAPI, SQLAlchemy, PostgreSQL, React/Vite, Dockerfile multietapa y Docker Compose. Frontend y API se sirven desde una imagen; adjuntos y base de datos usan volúmenes locales.
 - `backend/app/main.py`: endpoints y lógica del sistema; `database.py`: modelos y DB; `auth.py`: JWT local, autenticación y usuarios demo. `backend/tests/test_api.py`: pruebas de API.
 - `frontend/`: interfaz simple. `compose.yaml` y `.env.example` permiten ejecutar el monolito. Usar datos ficticios y cambiar credenciales fuera del entorno local.

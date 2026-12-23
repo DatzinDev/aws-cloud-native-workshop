@@ -35,5 +35,5 @@ variable "instance_type" {
 variable "repo_url" {
   description = "Repositorio que se despliega en la instancia."
   type        = string
-  default     = "https://github.com/zamax14/aws-cloud-native-workshop.git"
+  default     = "https://github.com/DatzinDev/aws-cloud-native-workshop.git"
 }
