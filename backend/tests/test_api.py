@@ -51,6 +51,13 @@ class TicketTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/tickets").status_code, 401)
         self.assertEqual(self.client.post("/api/login", json={"email": "user@example.com", "password": "invalid"}).status_code, 401)
 
+    def test_user_without_password_cannot_log_in(self):
+        with Session() as db:
+            db.add(User(email="cognito@example.com", role="User", cognito_sub="some-sub"))
+            db.commit()
+        response = self.client.post("/api/login", json={"email": "cognito@example.com", "password": "None"})
+        self.assertEqual(response.status_code, 401)
+
     def test_ticket_lifecycle(self):
         self.assertEqual(self.client.post("/api/tickets", headers=self.it, json={"subject": "Prueba", "description": "No permitido"}).status_code, 403)
         ticket = self.new_ticket()
