@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { finishSignIn, signIn, signOut } from './cognito.js'
 import './styles.css'
 
 const statusNames = { open: 'Abierto', in_progress: 'En progreso', resolved: 'Resuelto' }
@@ -23,6 +24,7 @@ function App() {
   const [selected, setSelected] = useState(null)
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
+  const [cognito, setCognito] = useState(undefined) // undefined: loading, null: local login
   const token = session?.token
 
   const reload = async () => setTickets(await (await request('/tickets', token)).json())
@@ -36,8 +38,22 @@ function App() {
   }
 
   useEffect(() => {
+    perform(async () => {
+      const config = (await (await request('/config')).json()).cognito
+      setCognito(config)
+      const accessToken = config && await finishSignIn(config)
+      if (accessToken) setSession({ token: accessToken, user: await (await request('/me', accessToken)).json() })
+    })
+  }, [])
+
+  useEffect(() => {
     if (token) perform(reload)
   }, [token])
+
+  function logout() {
+    setSession(null); setSelected(null); setTickets([]); setCreating(false); setError('')
+    if (cognito) signOut(cognito)
+  }
 
   async function login(e) {
     e.preventDefault()
@@ -106,16 +122,18 @@ function App() {
 
   if (!session) return <div className="login">
     <div className="login-card"><p className="brand">datzin.</p><h1>IT Tickets</h1><p className="muted">Soporte técnico</p>
-      <form onSubmit={login}>
+      {cognito === undefined ? <p className={error ? 'error' : 'muted'} role="status">{error || 'Cargando…'}</p> : cognito ? <>
+        {error && <p role="alert" className="error">{error}</p>}<button onClick={() => perform(() => signIn(cognito))}>Iniciar sesión con Cognito</button>
+      </> : <form onSubmit={login}>
         <label>Correo<input type="email" name="email" required autoComplete="username" /></label>
         <label>Contraseña<input name="password" type="password" required autoComplete="current-password" /></label>
         {error && <p role="alert" className="error">{error}</p>}<button>Iniciar sesión</button>
-      </form>
+      </form>}
     </div>
   </div>
 
   return <>
-    <header><div className="brand">datzin. <span>IT Tickets</span></div><div className="account"><span>{session.user.email} · {session.user.role}</span><button className="secondary" onClick={() => { setSession(null); setSelected(null); setTickets([]); setCreating(false); setError('') }}>Salir</button></div></header>
+    <header><div className="brand">datzin. <span>IT Tickets</span></div><div className="account"><span>{session.user.email} · {session.user.role}</span><button className="secondary" onClick={logout}>Salir</button></div></header>
     <main>
       <div className="heading"><div><h1>{session.user.role === 'IT' ? 'Todos los tickets' : 'Mis tickets'}</h1><p className="muted">{tickets.length} solicitudes</p></div>{session.user.role === 'User' && <button onClick={() => { setSelected(null); setCreating(true); setError('') }}>+ Nuevo ticket</button>}</div>
       {error && <p role="alert" className="error">{error}</p>}

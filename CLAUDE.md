@@ -16,7 +16,7 @@ El objetivo es que cada alumno termine con un sistema operativo en AWS y compren
 - Ya existe el monolito funcional de referencia: Python/FastAPI, SQLAlchemy, PostgreSQL, React/Vite, Dockerfile multietapa y Docker Compose. Frontend y API se sirven desde una imagen; adjuntos y base de datos usan volúmenes locales.
 - `backend/app/main.py`: endpoints y lógica del sistema; `database.py`: modelos y DB; `auth.py`: JWT local, autenticación y usuarios demo. `backend/tests/test_api.py`: pruebas de API.
 - `frontend/`: interfaz simple. `compose.yaml` y `.env.example` permiten ejecutar el monolito. Usar datos ficticios y cambiar credenciales fuera del entorno local.
-- `labs/01-ec2/` y `labs/02-managed-services/` tienen guía, scripts y Terraform, **sin ensayar en AWS**. `labs/03-*` y `labs/04-*` contienen objetivos y checkpoints, **no laboratorios completos**.
+- `labs/01-ec2/`, `labs/02-managed-services/` y `labs/03-cloud-native/` tienen guía, código y Terraform, probados en LocalStack pero **sin ensayar en AWS**. `labs/04-event-driven/` contiene objetivos y checkpoints, **no un laboratorio completo**.
 - [Presentaciones y guiones](docs/presentaciones/README.md): cuatro decks PDF (38 diapositivas) y Markdown con notas del instructor, comandos, conceptos y fuentes oficiales. Los PDF son copias visuales; los Markdown son guiones editables. Los ejemplos de HCL son ilustrativos.
 - No se ha verificado el despliegue real en AWS ni se han implementado las migraciones/plantillas Terraform; no marcar esas tareas como terminadas. Revisar estado del repo y ejecutar pruebas antes de tocar código.
 
@@ -56,6 +56,19 @@ Usar `python -m pytest`, no `pytest`: así `backend/` queda en la ruta de import
 - El frontend no usa el plugin de React para Vite: cada `.jsx` debe importar `React`.
 - Interfaz, errores de la API y material en español; código, identificadores y comentarios en inglés.
 
+- `auth.py` elige el login al arrancar: con `COGNITO_ISSUER` valida access tokens de Cognito; sin él, usa el login local. `GET /api/config` se lo indica al frontend.
+
+## Ensayo con LocalStack
+
+Las sesiones 1 a 3 se ensayaron con LocalStack Pro, que necesita una licencia propia; el token nunca va en este repositorio. Para repetirlo:
+
+- Trabajar en una copia de `labs/`, para no dejar estado de Terraform en el repositorio.
+- Usar credenciales falsas, `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3` (`http://s3.localhost.localstack.cloud:4566`) y `AWS_CONFIG_FILE=/dev/null`, para no tocar la cuenta real.
+- `ENFORCE_IAM=1` evalúa las políticas; probar la aplicación con un usuario que solo tenga la política del lab.
+- En la sesión 3, ajustar la aplicación con `extra_environment` (`PGPORT=4510`, `PGSSLMODE=prefer`, endpoints, `COGNITO_ISSUER`, `COGNITO_DOMAIN`).
+
+No emula: el arranque por `user_data`, TLS obligatorio en RDS, aislamiento de security groups, Service Quotas, las políticas administradas de CloudFront, subidas `multipart` por CloudFront, el estilo de managed login ni el correo en `userInfo`. **Eso solo se valida en AWS.**
+
 ## Alcance funcional
 
 **User:** inicia sesión, crea sus tickets (asunto y descripción), comenta, sube/descarga adjuntos y consulta sus propios tickets. **IT:** inicia sesión, consulta todos los tickets, comenta, modifica prioridad/estado y resuelve. Estados actuales: `open`, `in_progress`, `resolved`. Cada ticket tiene fecha de vencimiento; en el monolito es 24 h desde creación. En la etapa final se notificará por correo de manera asíncrona y se programarán recordatorios de vencimiento. El objetivo no es desarrollar un producto complejo.
@@ -88,7 +101,7 @@ En cada sesión: 15 min conceptos y arquitectura, 65 min laboratorio guiado en A
 
 1. **Ensayar etapa 01** en AWS, con autorización: seguir la guía como alumno, cronometrarla y corregir lo que no coincida con la consola.
 2. **Ensayar etapa 02** en AWS, con autorización, a continuación de la etapa 01.
-3. **Etapa 03**: preparar ECR, tareas Fargate y acceso mediante ALB/CloudFront. Integrar Cognito User Pool (grupos User/IT, app client adecuado, redirect/callback); validar issuer, expiración, firma, uso del token y audiencia/client_id según tipo, además de rol y propiedad de tickets en backend. Nunca confiar en el rol enviado por frontend. Documentar health check, task role vs execution role, red y conectividad al RDS/S3/secreto. Preparar código y configuración antes de clase.
+3. **Ensayar etapa 03** en AWS, con autorización. Atender sobre todo a los puntos que LocalStack no emula.
 4. **Etapa 04**: publicar eventos en SQS desde API, Lambda worker de SES, DLQ, reintentos e idempotencia; definir contrato simple de mensaje. Programar un schedule por ticket y eliminarlo/cancelarlo al resolver; tratar carrera cerca del vencimiento y definir verificación de estado antes de recordatorios (o explicitar la limitación del demo). No usar datos reales ni destinatarios no verificados. Mostrar CloudWatch. CI/CD es una demo conceptual de GitHub Actions con OIDC, ECR e implementación de nueva revisión ECS, no requisito que todos implementen.
 5. **IaC**: una plantilla o configuración legible por etapa, variables y outputs. Seguir la estrategia de capas y estado descrita arriba; no ejecutar apply sobre recursos manuales sin adopción explícita o un entorno de demo separado. Mantener estado, credenciales y secretos fuera de Git. Revisar `terraform fmt`, `validate` y `plan`; documentar costos y cleanup.
 6. **Material docente**: conservar las cuatro presentaciones como guía. Preparar instrucciones paso a paso en cada `labs/NN-*/README.md`: prerequisitos, consola, comandos CLI, automatización Terraform, evidencia, troubleshooting y destrucción. Actualizar guiones/PDF si cambian decisiones. El examen lo hará Alejandro en Google Forms; no inventar criterios cuantitativos.

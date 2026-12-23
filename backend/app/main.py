@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import auth
 from .auth import check_password, create_token, get_user, secret, seed_users
 from .database import Attachment, Base, Comment, Session as DBSession, Ticket, User, engine, get_db, now
 from .storage import delete_file, download_response, save_file
@@ -19,10 +20,11 @@ MAX_FILE_SIZE = 10 * 1024 * 1024
 
 @asynccontextmanager
 async def lifespan(app):
-    secret()
     Base.metadata.create_all(engine)
-    with DBSession() as db:
-        seed_users(db)
+    if not auth.COGNITO_ISSUER:
+        secret()
+        with DBSession() as db:
+            seed_users(db)
     yield
 
 
@@ -56,6 +58,10 @@ def iso(value):
     return value.replace(tzinfo=timezone.utc).isoformat()
 
 
+def user_data(user):
+    return {"id": user.id, "email": user.email, "role": user.role}
+
+
 def ticket_data(ticket):
     return {
         "id": ticket.id,
@@ -81,12 +87,27 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/api/config")
+def config():
+    """Public settings: tells the frontend which login to use."""
+    if not auth.COGNITO_ISSUER:
+        return {"cognito": None}
+    return {"cognito": {"domain": auth.COGNITO_DOMAIN, "client_id": auth.COGNITO_CLIENT_ID}}
+
+
 @app.post("/api/login")
 def login(data: Login, db: Session = Depends(get_db)):
+    if auth.COGNITO_ISSUER:
+        raise HTTPException(404, "Usa el inicio de sesión de Cognito")
     user = db.scalar(select(User).where(User.email == data.email.lower()))
     if not user or not check_password(data.password, user.password_hash):
         raise HTTPException(401, "Credenciales incorrectas")
-    return {"token": create_token(user), "user": {"id": user.id, "email": user.email, "role": user.role}}
+    return {"token": create_token(user), "user": user_data(user)}
+
+
+@app.get("/api/me")
+def me(user: User = Depends(get_user)):
+    return user_data(user)
 
 
 @app.get("/api/tickets")
