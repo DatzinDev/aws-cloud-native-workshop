@@ -253,6 +253,7 @@ Agrega esas líneas al `.env` de la instancia y ejecuta `docker compose -f compo
 | `Unable to locate credentials` | La instancia no tiene el rol: **Actions → Security → Modify IAM role**. |
 | `migrar-datos.sh`: `relation ... already exists` | RDS ya tiene tablas, por una migración anterior o porque la aplicación arrancó antes. No se cambió nada. Si los totales coinciden, continúa. |
 | `Agrega DB_HOST a .env` | Falta esa variable en `.env`. |
+| `terraform destroy`: `object with no attributes` | Destruiste antes la sesión 1. Ejecuta `terraform apply` en ella, después `destroy` en la 2 y al final en la 1. |
 | La descarga muestra `Request has expired` | La URL firmada caducó. Descarga el archivo de nuevo desde el ticket. |
 
 La conexión con RDS va cifrada (`PGSSLMODE=require`). En producción, comprueba también la identidad del servidor con `verify-full` y los [certificados de RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.SSL.html).
