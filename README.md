@@ -10,6 +10,7 @@ Proyecto práctico del taller de Datzin. Un sistema sencillo de tickets de sopor
 
 | Sesión | Arquitectura | Servicios |
 |---|---|---|
+| [00 · Preparación](labs/00-preparacion/) | Antes del curso | Cuenta, IAM, presupuesto, herramientas |
 | [01 · Primer despliegue](labs/01-ec2/) | Monolito | IAM, VPC, EC2, Docker |
 | [02 · Servicios administrados](labs/02-managed-services/) | Datos y archivos externos | RDS, S3, Secrets Manager |
 | [03 · Cloud native](labs/03-cloud-native/) | Contenedores y autenticación | ECR, ECS Fargate, ALB, CloudFront, Cognito |

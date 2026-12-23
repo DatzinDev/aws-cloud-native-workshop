@@ -1,8 +1,8 @@
 # Sesión 02 — Servicios administrados
 
-**5 de enero de 2027 | 18:00–20:00 h (Guadalajara) | Alejandro Zárate · Datzin**
+**Alejandro Zárate · Datzin**
 
-[Presentación en PDF](02-servicios-administrados.pdf) · [Original editable](https://chatgpt.com/space/page_847003ea294c819186328f764e78f27a)
+[Presentación en PDF](02-servicios-administrados.pdf)
 
 Guion editable de la presentación, con el contenido y las notas del instructor. Los diagramas se describen como relaciones lógicas; la composición visual se conserva en el PDF. Los ejemplos de CLI y Terraform son material didáctico, no un laboratorio ya validado.
 
@@ -232,7 +232,7 @@ import {
 - S3, solicitudes y Secrets Manager pueden generar cargos.
 - No dupliques recursos manuales con Terraform.
 
-> Mañana: mover el contenedor a ECS Fargate y delegar identidad.
+> Próxima sesión: mover el contenedor a ECS Fargate y delegar identidad.
 
 **Notas del instructor**
 
