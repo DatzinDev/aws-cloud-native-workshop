@@ -14,4 +14,5 @@ uploads/
 *.tfvars
 *.tfplan
 *.tfvars.json
-worker.zip
+build/
+*.zip

@@ -83,24 +83,27 @@ class NotificationTests(unittest.TestCase):
         self.done()
 
 
-class WorkerTests(unittest.TestCase):
+class LambdaHandlerTests(unittest.TestCase):
     def setUp(self):
-        path = Path(__file__).parents[2] / "labs/04-event-driven/lambda/worker.py"
-        spec = importlib.util.spec_from_file_location("worker", path)
-        self.worker = importlib.util.module_from_spec(spec)
-        with patch.dict(os.environ, {"SENDER_EMAIL": "me@example.com", "AWS_DEFAULT_REGION": "us-east-1"}):
-            spec.loader.exec_module(self.worker)
-        self.worker.ses = client("sesv2")
+        path = Path(__file__).parents[2] / "labs/04-notificaciones/lambda/handler.py"
+        spec = importlib.util.spec_from_file_location("handler", path)
+        self.module = importlib.util.module_from_spec(spec)
+        with patch.dict(os.environ, {"AWS_DEFAULT_REGION": "us-east-1"}):
+            spec.loader.exec_module(self.module)
+        self.module.ses = client("sesv2")
+        change = patch.object(self.module.worker, "USE_DB", False)  # Stage 04: no database yet.
+        change.start()
+        self.addCleanup(change.stop)
 
-    def run_worker(self, **message):
-        self.worker.handler({"Records": [{"body": json.dumps(message)}]}, None)
+    def run_handler(self, **message):
+        self.module.handler({"Records": [{"body": json.dumps(message)}]}, None)
 
     def test_sends_email(self):
-        with Stubber(self.worker.ses) as stub:
+        with Stubber(self.module.ses) as stub:
             stub.add_response("send_email", {"MessageId": "1"})
-            self.run_worker(type="ticket_due", ticket_id=7, recipient="me@example.com")
+            self.run_handler(type="ticket_due", event_id="ticket_due:7", ticket_id=7, recipient="me@example.com")
             stub.assert_no_pending_responses()
 
     def test_bad_messages_fail_so_sqs_can_retry(self):
         with self.assertRaises(KeyError):
-            self.run_worker(type="unknown", ticket_id=7, recipient="me@example.com")
+            self.run_handler(type="unknown", event_id="x", ticket_id=7, recipient="me@example.com")
