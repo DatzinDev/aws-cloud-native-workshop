@@ -39,12 +39,12 @@ jobs:
       - uses: aws-actions/amazon-ecr-login@v2
         id: ecr
 
-      - name: Build and push the image
+      - name: Build and push the API image
         id: image
         env:
-          IMAGE: ${{ steps.ecr.outputs.registry }}/it-tickets:${{ github.sha }}
+          IMAGE: ${{ steps.ecr.outputs.registry }}/it-tickets-api:${{ github.sha }}
         run: |
-          docker build -t "$IMAGE" .
+          docker build --target api -t "$IMAGE" .
           docker push "$IMAGE"
           echo "uri=$IMAGE" >> "$GITHUB_OUTPUT"
 
