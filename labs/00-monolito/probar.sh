@@ -22,7 +22,7 @@ expect() { [ "$2" = "$3" ] && ok "$1" || fail "$1: se esperaba $2 y llegó $3"; 
 login() {
   curl -sf "$url/api/login" -H 'Content-Type: application/json' -d "{\"email\":\"$1\",\"password\":\"$2\"}" | field '["token"]'
 }
-cache_state() { curl -s -o /dev/null -D - "$url/api/tickets" -H "$1" | tr -d '\r' | awk 'tolower($1) == "x-cache:" {print $2}'; }
+cache_state() { curl -s -o /dev/null -D - "$url/api/tickets" -H "$1" | tr -d '\r' | awk 'tolower($1) == "x-app-cache:" {print $2}'; }
 
 echo "Probando $url"
 expect "La API responde" 200 "$(status "$url/api/health")"

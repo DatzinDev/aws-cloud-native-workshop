@@ -52,7 +52,7 @@ Solo `web` y `mail` publican un puerto, y solo en `localhost`. Compruébalo en l
 
 ### 3. Caché: miss, hit e invalidación
 
-Entra como IT y, con las herramientas del navegador abiertas, recarga la lista. La respuesta de `/api/tickets` trae la cabecera `X-Cache`:
+Entra como IT y, con las herramientas del navegador abiertas, recarga la lista. La respuesta de `/api/tickets` trae la cabecera `X-App-Cache`:
 
 - `miss`: se leyó de PostgreSQL y se guardó en Redis.
 - `hit`: salió de Redis.

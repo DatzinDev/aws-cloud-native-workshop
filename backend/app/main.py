@@ -115,7 +115,7 @@ def list_tickets(response: Response, user: User = Depends(get_user), db: Session
     # Cache-aside: try the cache, fall back to the database, then store the answer.
     result = cache.get(user)
     if cache.client:
-        response.headers["X-Cache"] = "miss" if result is None else "hit"
+        response.headers["X-App-Cache"] = "miss" if result is None else "hit"
     if result is None:
         query = select(Ticket).order_by(Ticket.id.desc())
         if user.role != "IT":

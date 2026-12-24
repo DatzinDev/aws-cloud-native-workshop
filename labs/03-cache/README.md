@@ -161,7 +161,7 @@ Para eliminarlo: la caché (sin backup final), el subnet group y el security gro
 |---|---|
 | Siempre `miss` y un segundo de espera | La aplicación no llega a la caché. Revisa la regla 6379 del security group y que el nodo use `it-tickets-cache`. |
 | Siempre `miss`, sin espera | `REDIS_URL` usa `redis://` contra un nodo con TLS. Usa `rediss://`. |
-| No aparece la cabecera `X-Cache` | `REDIS_URL` está vacío: la aplicación trabaja sin caché. |
+| No aparece la cabecera `X-App-Cache` | `REDIS_URL` está vacío: la aplicación trabaja sin caché. |
 | `probar.sh`: se esperaba `miss` y llegó `hit` | Otra sesión leyó la lista a la vez. Repite la prueba. |
 
 **Referencias:** [Qué es ElastiCache](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/WhatIs.html) · [Estrategias de caché](https://docs.aws.amazon.com/AmazonElastiCache/latest/dg/Strategies.html)

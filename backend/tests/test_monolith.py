@@ -58,7 +58,7 @@ class CacheTests(unittest.TestCase):
 
     def tickets(self, headers):
         response = self.client.get("/api/tickets", headers=headers)
-        return response.headers["X-Cache"], [t["id"] for t in response.json()]
+        return response.headers["X-App-Cache"], [t["id"] for t in response.json()]
 
     def test_cache_aside(self):
         new = self.client.post("/api/tickets", headers=self.user, json={"subject": "VPN", "description": "x"}).json()["id"]
