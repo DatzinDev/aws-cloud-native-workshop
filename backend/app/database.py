@@ -3,7 +3,7 @@ import os
 from datetime import datetime, timezone
 
 import boto3
-from sqlalchemy import ForeignKey, String, Text, create_engine
+from sqlalchemy import ForeignKey, String, Text, UniqueConstraint, create_engine
 from sqlalchemy.engine import URL
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
@@ -47,13 +47,15 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     email: Mapped[str] = mapped_column(String(254), unique=True)
     password_hash: Mapped[str | None] = mapped_column(String(200))
-    # Used from session 3 on: Cognito users have a sub and no local password.
+    # Used from stage 09 on: Cognito users have a sub and no local password.
     cognito_sub: Mapped[str | None] = mapped_column(String(64), unique=True)
     role: Mapped[str] = mapped_column(String(10))
 
 
 class Ticket(Base):
     __tablename__ = "tickets"
+    # Stage 10: an external system can retry an alert without creating a second ticket.
+    __table_args__ = (UniqueConstraint("source", "external_id"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     subject: Mapped[str] = mapped_column(String(120))
@@ -63,6 +65,10 @@ class Ticket(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     created_at: Mapped[datetime] = mapped_column(default=now)
     due_at: Mapped[datetime]
+    # Set by the cron job when it queues the reminder, so it is queued once.
+    reminded_at: Mapped[datetime | None]
+    source: Mapped[str | None] = mapped_column(String(40))
+    external_id: Mapped[str | None] = mapped_column(String(120))
 
 
 class Comment(Base):
@@ -83,6 +89,15 @@ class Attachment(Base):
     filename: Mapped[str] = mapped_column(String(255))
     storage_key: Mapped[str] = mapped_column(String(80), unique=True)
     size: Mapped[int]
+
+
+class SentEvent(Base):
+    """Emails already sent. A queue can deliver a message twice; this table makes the second one a no-op."""
+
+    __tablename__ = "sent_events"
+
+    event_id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    sent_at: Mapped[datetime] = mapped_column(default=now)
 
 
 def get_db():

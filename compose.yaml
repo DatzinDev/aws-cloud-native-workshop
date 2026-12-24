@@ -1,6 +1,72 @@
+# The whole system on one host. COMPOSE_PROFILES in .env lists what we still run ourselves:
+#   db     PostgreSQL            until stage 02 (RDS)
+#   cache  Redis                 until stage 03 (ElastiCache)
+#   queue  RabbitMQ, worker and  until stage 04 (SQS, Lambda, SES)
+#          a test mail server
+#   cron   reminders             until stage 05 (EventBridge Scheduler)
+# web and app always run. Only web publishes a port.
+
+x-api: &api
+  build:
+    context: .
+    target: api
+  image: it-tickets-api
+  restart: unless-stopped
+  environment:
+    AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+    # Database: the local container, or RDS with its password in Secrets Manager.
+    DB_HOST: ${DB_HOST:-db}
+    DB_NAME: ${POSTGRES_DB}
+    DB_USER: ${POSTGRES_USER}
+    DB_PASSWORD: ${POSTGRES_PASSWORD}
+    DB_SECRET_ARN: ${DB_SECRET_ARN:-}
+    PGSSLMODE: ${PGSSLMODE:-prefer}
+    # Attachments: the local volume, or S3.
+    UPLOAD_DIR: /data/uploads
+    S3_BUCKET: ${S3_BUCKET:-}
+    REDIS_URL: ${REDIS_URL-redis://cache:6379/0}
+    # Events: RabbitMQ, or SQS when QUEUE_URL is set.
+    RABBITMQ_URL: ${RABBITMQ_URL-amqp://tickets:${RABBITMQ_PASSWORD}@queue:5672/}
+    QUEUE_URL: ${QUEUE_URL:-}
+    QUEUE_ARN: ${QUEUE_ARN:-}
+    SCHEDULE_GROUP: ${SCHEDULE_GROUP:-}
+    SCHEDULER_ROLE_ARN: ${SCHEDULER_ROLE_ARN:-}
+    NOTIFY_EMAIL: ${NOTIFY_EMAIL:-it@example.com}
+    SMTP_HOST: mail
+    TICKET_DUE_MINUTES: ${TICKET_DUE_MINUTES:-1440}
+    JWT_SECRET: ${JWT_SECRET}
+    DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD}
+    DEMO_IT_PASSWORD: ${DEMO_IT_PASSWORD}
+  # required: false lets a stage drop the local service and use the AWS one.
+  depends_on:
+    db:
+      condition: service_healthy
+      required: false
+    queue:
+      condition: service_healthy
+      required: false
+
 services:
+  web:
+    build:
+      context: .
+      target: web
+    image: it-tickets-web
+    restart: unless-stopped
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:8080"
+    depends_on:
+      - app
+
+  app:
+    <<: *api
+    volumes:
+      - uploads:/data/uploads
+
   db:
+    profiles: [db]
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -13,25 +79,47 @@ services:
       timeout: 5s
       retries: 12
 
-  app:
-    build: .
+  # No volume: a cache can always be rebuilt from the database.
+  cache:
+    profiles: [cache]
+    image: redis:8-alpine
+    restart: unless-stopped
+
+  queue:
+    profiles: [queue]
+    image: rabbitmq:4-alpine
+    restart: unless-stopped
     environment:
-      DB_HOST: db
-      DB_NAME: ${POSTGRES_DB}
-      DB_USER: ${POSTGRES_USER}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
-      JWT_SECRET: ${JWT_SECRET}
-      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD}
-      DEMO_IT_PASSWORD: ${DEMO_IT_PASSWORD}
-      UPLOAD_DIR: /data/uploads
-    ports:
-      - "${BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-8080}:8000"
+      RABBITMQ_DEFAULT_USER: tickets
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
     volumes:
-      - uploads:/data/uploads
-    depends_on:
-      db:
-        condition: service_healthy
+      - queue:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 10s
+      retries: 12
+
+  worker:
+    <<: *api
+    profiles: [queue]
+    command: python -m app.worker
+
+  # Catches every email and shows it at http://localhost:8025. Nothing leaves the host.
+  mail:
+    profiles: [queue]
+    image: axllent/mailpit:v1.27.11
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAIL_PORT:-8025}:8025"
+
+  cron:
+    <<: *api
+    profiles: [cron]
+    # ponytail: a loop instead of a cron daemon; same once-a-minute job with nothing extra in the image.
+    command: sh -c "while true; do python -m app.reminders; sleep 60; done"
 
 volumes:
   pgdata:
   uploads:
+  queue:
