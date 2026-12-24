@@ -24,7 +24,7 @@ resource "aws_vpc_security_group_egress_rule" "all" {
   ip_protocol       = "-1"
 }
 
-# No permissions yet: session 2 grants access to S3 and Secrets Manager.
+# No permissions yet: stage 02 grants access to S3 and Secrets Manager.
 resource "aws_iam_role" "app" {
   name = "${var.name}-ec2"
 
@@ -75,6 +75,9 @@ resource "aws_instance" "app" {
     volume_type = "gp3"
     volume_size = 16
     encrypted   = true
+
+    # The disk dies with the instance, and so do the database and the attachments on it.
+    delete_on_termination = true
   }
 
   # Two hops let the containers reach the role credentials.

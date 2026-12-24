@@ -13,7 +13,7 @@ resource "aws_vpc" "main" {
   tags                 = { Name = var.name }
 }
 
-# Two zones: RDS (session 2) and the load balancer (session 3) both need them.
+# Two zones: RDS (stage 02) and the load balancer (stage 06) both need them.
 resource "aws_subnet" "public" {
   count = 2
 
