@@ -1,3 +1,18 @@
+# The app's address, created by stage 08.
+data "terraform_remote_state" "frontend" {
+  backend = "local"
+
+  config = {
+    path = "${path.module}/../../08-frontend/terraform/terraform.tfstate"
+  }
+}
+
+data "aws_caller_identity" "current" {}
+
+locals {
+  app_url = data.terraform_remote_state.frontend.outputs.app_url
+}
+
 resource "aws_cognito_user_pool" "main" {
   name                     = var.name
   username_attributes      = ["email"]
