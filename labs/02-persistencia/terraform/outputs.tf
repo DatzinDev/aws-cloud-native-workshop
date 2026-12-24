@@ -3,11 +3,12 @@ output "env" {
   value       = <<-EOT
     DB_HOST=${aws_db_instance.main.address}
     DB_SECRET_ARN=${aws_secretsmanager_secret.db.arn}
+    PGSSLMODE=require
     S3_BUCKET=${aws_s3_bucket.attachments.bucket}
   EOT
 }
 
-# Read by session 3.
+# Read by the next stages.
 output "db_host" {
   value = aws_db_instance.main.address
 }

@@ -1,4 +1,4 @@
-# Network, security group and role created by session 1.
+# Network, security group and role created by stage 01.
 data "terraform_remote_state" "ec2" {
   backend = "local"
 
@@ -118,7 +118,7 @@ data "aws_iam_policy_document" "app" {
   }
 }
 
-# A standalone policy, so the ECS task role of session 3 can reuse it.
+# A standalone policy, so later roles (the ECS task, the Lambda worker) can reuse it.
 resource "aws_iam_policy" "app" {
   name   = "${var.name}-data"
   policy = data.aws_iam_policy_document.app.json

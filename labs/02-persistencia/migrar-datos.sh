@@ -14,8 +14,8 @@ export PGPASSWORD
 rds="host=$DB_HOST user=$RDS_USER dbname=$POSTGRES_DB sslmode=require"
 count="select (select count(*) from tickets), (select count(*) from comments), (select count(*) from attachments)"
 
-echo "1/3 Deteniendo la aplicación para que no cambien los datos..."
-docker compose stop app
+echo "1/3 Deteniendo lo que escribe en la base para que no cambien los datos..."
+docker compose stop app worker cron
 docker compose up -d --wait db
 
 echo "2/3 Copiando la base a RDS..."

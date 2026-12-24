@@ -1,25 +1,31 @@
-# 02 · Servicios administrados
+# 02 · Persistencia administrada
 
-**Objetivo:** sacar los datos, los archivos y las credenciales del servidor, para poder reemplazarlo sin perder nada.
+**Objetivo:** sacar del servidor la base de datos, los adjuntos y las credenciales, para poder reemplazarlo sin perder nada.
 
-```text
-Tu navegador ── túnel SSH ──► EC2: React + FastAPI ──► RDS PostgreSQL (subnet privada)
-                                     │ rol IAM
-                                     ├──► S3: adjuntos
-                                     └──► Secrets Manager: credenciales de la base
-```
+![Transición 01 → 02](../../docs/presentaciones/ampliadas/arquitectura/04%20-%2001%20a%2002%20Transicion.png)
 
-| Bloque | Tiempo |
+![Estado 02](../../docs/presentaciones/ampliadas/arquitectura/05%20-%2002%20Arquitectura%20-%20Persistencia.png)
+
+## La decisión
+
+**Problema.** Los tickets y los adjuntos viven en el disco de la instancia. Terminarla los borra, y dos instancias no podrían compartirlos.
+
+**Alternativas.** PostgreSQL en otra EC2, si necesitas controlar el motor o reducir costo y aceptas operarlo. EFS, si la aplicación exigiera un sistema de archivos compartido; para adjuntos sueltos no hace falta. DynamoDB no: el modelo es relacional y no hay motivo para cambiarlo.
+
+**Decisión.** RDS PostgreSQL en subnets privadas, S3 privado para los adjuntos y Secrets Manager para la contraseña. Se retiran el contenedor `db` y el volumen de adjuntos; **el resto de Compose sigue igual**.
+
+| Ganamos | Asumimos |
 |---|---|
-| Conceptos | 15 min |
-| [Consola](#consola) | 65 min |
-| [AWS CLI](#aws-cli) | 15 min |
-| [Terraform](#terraform) | 20 min |
-| [Comprobación](#comprobación) | 5 min |
+| El estado ya no depende del servidor. | RDS cobra por hora, por almacenamiento y por backups. |
+| Backups automáticos y opción de Multi-AZ. | Menos control del motor; red, TLS y conexiones que configurar. |
+| Adjuntos accesibles desde cualquier réplica futura. | S3 guarda objetos, no archivos: no hay carpetas reales ni bloqueo. |
+| Sin claves de AWS ni contraseña de la base en el servidor. | Una migración con ventana sin escrituras. |
+
+RDS vive **dentro de la VPC**, en subnets privadas y fuera de EC2. S3 y Secrets Manager están **fuera de la VPC**: la aplicación los alcanza por internet con su rol de IAM.
 
 ## Antes de empezar
 
-- La instancia `it-tickets` de la [sesión 1](../01-ec2/) está encendida, con al menos un ticket con adjunto.
+- La instancia `it-tickets` de la [etapa 01](../01-ec2/) está encendida, con al menos un ticket con adjunto.
 - Si cambió tu IP, actualiza la regla SSH del security group `it-tickets-app`.
 - Región **`us-east-1`**.
 
@@ -27,7 +33,7 @@ Tu navegador ── túnel SSH ──► EC2: React + FastAPI ──► RDS Post
 
 RDS tarda varios minutos en crearse. **Lánzalo primero** y sigue con S3 mientras tanto.
 
-### 1. RDS (15 min)
+### 1. RDS
 
 **Security group.** EC2 → Security Groups → Create security group:
 
@@ -67,11 +73,11 @@ openssl rand -hex 16
 
 No olvides *Initial database name*: sin él, la instancia se crea sin la base `tickets`.
 
-### 2. S3 (5 min)
+### 2. S3
 
 **S3 → Create bucket**: nombre único, por ejemplo `it-tickets-<tus-iniciales>-<número>`. Deja activado **Block all public access** y el resto por defecto.
 
-### 3. Secrets Manager (5 min)
+### 3. Secrets Manager
 
 **Store a new secret → Other type of secret**, con dos pares clave/valor:
 
@@ -82,7 +88,7 @@ No olvides *Initial database name*: sin él, la instancia se crea sin la base `t
 
 Nómbralo `it-tickets/db`, sin rotación automática. Copia su **ARN**; no es secreto.
 
-### 4. Permisos del rol (10 min)
+### 4. Permisos del rol
 
 **IAM → Roles → `it-tickets-ec2` → Add permissions → Create inline policy → JSON**. Reemplaza `<BUCKET>` y `<SECRET_ARN>`:
 
@@ -106,7 +112,7 @@ Nómbralo `it-tickets/db`, sin rotación automática. Copia su **ARN**; no es se
 
 Nómbrala `it-tickets-data`. La aplicación solo puede usar una carpeta de un bucket y leer un secreto. La instancia obtiene credenciales temporales de este rol: no hay claves de AWS en el servidor.
 
-### 5. Migración (20 min)
+### 5. Migración
 
 Espera a que RDS esté **Available** y copia su **Endpoint**. En la instancia:
 
@@ -121,36 +127,45 @@ Agrega al final:
 ```bash
 DB_HOST=<ENDPOINT_DE_RDS>
 DB_SECRET_ARN=<SECRET_ARN>
+PGSSLMODE=require
 S3_BUCKET=<BUCKET>
 ```
 
 Copia los datos:
 
 ```bash
-./labs/02-managed-services/migrar-datos.sh
+./labs/02-persistencia/migrar-datos.sh
 ```
 
-[`migrar-datos.sh`](migrar-datos.sh) detiene la aplicación, copia la base con `pg_dump` y `pg_restore`, sube los adjuntos a S3 y compara los totales. **No modifica los datos originales.** Las filas `Local` y `RDS` deben coincidir.
+[`migrar-datos.sh`](migrar-datos.sh) detiene la aplicación, el worker y cron para que nadie escriba, copia la base con `pg_dump` y `pg_restore`, sube los adjuntos a S3 conservando sus nombres y compara los totales. **No modifica los datos originales.** Las filas `Local` y `RDS` deben coincidir.
 
-Arranca la aplicación con los servicios nuevos y detén el PostgreSQL local:
+Ahora retira PostgreSQL de lo que opera este servidor. Detén el contenedor y quita `db` de `COMPOSE_PROFILES` en `.env`:
 
 ```bash
-docker compose -f compose.aws.yaml up --build -d
 docker compose stop db
+nano .env        # COMPOSE_PROFILES=cache,queue,cron
+docker compose up --build -d
+docker compose ps
 ```
 
-El aviso sobre *orphan containers* es normal: se refiere al PostgreSQL anterior. [`compose.aws.yaml`](../../compose.aws.yaml) usa la misma imagen; solo cambian las variables de entorno.
+Redis, RabbitMQ, el worker, Mailpit y cron siguen corriendo aquí. Solo cambió de dónde lee la aplicación sus datos: mismas imágenes, otras variables de entorno.
 
-### 6. Prueba (10 min)
+### 6. Prueba
 
-Abre el túnel de la sesión 1 y entra en <http://localhost:8080>:
-
-1. El ticket de la sesión 1 sigue ahí y su adjunto se descarga.
-2. Crea otro ticket con adjunto y búscalo en el bucket, dentro de `attachments/`.
-3. Recrea el contenedor y comprueba que no se pierde nada:
+En la instancia:
 
 ```bash
-docker compose -f compose.aws.yaml up -d --force-recreate
+./labs/00-monolito/probar.sh
+```
+
+Después abre el túnel de la etapa 01 y entra en <http://localhost:8080>:
+
+1. Los tickets anteriores siguen ahí, con el mismo número, y sus adjuntos se descargan.
+2. Crea otro ticket con adjunto y búscalo en el bucket, dentro de `attachments/`.
+3. Recrea los contenedores y comprueba que no se pierde nada:
+
+```bash
+docker compose up -d --force-recreate
 ```
 
 Al descargar, la API comprueba que puedes ver el ticket y devuelve una **URL firmada** que caduca en 60 segundos. El bucket sigue siendo privado.
@@ -189,7 +204,7 @@ Falla con `AccessDenied`: tu usuario es administrador, pero el rol solo puede es
 Terraform puede empezar a administrar algo que ya existe. Hazlo con tu bucket:
 
 ```bash
-cd labs/02-managed-services/importar-bucket
+cd labs/02-persistencia/importar-bucket
 export TF_VAR_bucket_name=<BUCKET>
 terraform init
 terraform plan
@@ -199,48 +214,53 @@ El plan debe decir `1 to import`, `0 to add` y `0 to destroy`. Puede indicar un 
 
 [`main.tf`](importar-bucket/main.tf) incluye `prevent_destroy`: Terraform se negará a borrar el bucket.
 
-### La sesión completa como código
+### La etapa completa como código
 
-[`terraform/`](terraform/) crea todo lo anterior sobre la red de la sesión 1. En clase la aplica el instructor, porque RDS tarda demasiado para este bloque. Fíjate en:
+[`terraform/`](terraform/) crea todo lo anterior sobre la red que creó el Terraform de la etapa 01, con el prefijo `it-tickets-tf`. RDS tarda varios minutos. Fíjate en:
 
-- `terraform_remote_state`: lee la VPC, el security group y el rol de la sesión 1.
+- `terraform_remote_state`: lee la VPC, el security group y el rol de la etapa 01. Así se encadenan las capas.
 - `password_wo` y `secret_string_wo`: la contraseña no se guarda en el estado ni en el plan.
 - `aws_iam_policy.app`: los mismos permisos del paso 4.
 
 ## Comprobación
 
-- [ ] La aplicación funciona con el PostgreSQL local detenido.
+- [ ] `probar.sh` pasa con el PostgreSQL local detenido.
+- [ ] Los tickets anteriores conservan su número y sus adjuntos.
 - [ ] Hay adjuntos en el bucket privado, bajo `attachments/`.
-- [ ] Recrear el contenedor no pierde datos.
+- [ ] Recrear los contenedores no pierde datos.
 - [ ] La copia a `demo/` desde la instancia falla con `AccessDenied`.
 - [ ] `terraform plan` importa el bucket sin crear ni destruir nada.
 
-## Al terminar la sesión
+## Volver atrás
 
-**Conserva** RDS, el bucket, el secreto y la VPC para la sesión 3.
+El PostgreSQL local y el volumen de adjuntos siguen intactos. Para regresar: agrega `db` a `COMPOSE_PROFILES`, borra del `.env` las cuatro líneas nuevas y ejecuta `docker compose up -d`.
 
-RDS cobra mientras está encendida y también por su almacenamiento. Si faltan días para la próxima sesión, usa **Actions → Stop temporarily**. AWS la vuelve a encender a los 7 días. Detén también la instancia EC2; al iniciarla, arranca la aplicación con:
+Cuidado: los tickets creados **después** del corte solo existen en RDS y S3. Volver atrás sin copiarlos de regreso los deja fuera. Por eso el origen no se elimina hasta dar por buena la migración, ni se escribe en los dos lados a la vez.
+
+## Costo y limpieza
+
+RDS cobra mientras está encendida y también por su almacenamiento, aunque nadie la use. S3 y Secrets Manager suman centavos en esta práctica. Consulta la [tabla de costos](../preparacion/README.md#cuánto-cuesta).
+
+**Conserva** RDS, el bucket, el secreto y la VPC para las etapas siguientes.
+
+Para pausar, **RDS → Actions → Stop temporarily**; AWS la vuelve a encender a los 7 días. Detén también la instancia EC2. Al iniciar ambas, los contenedores vuelven solos.
+
+En producción usarías Multi-AZ: una réplica en otra zona con cambio automático. Aquí usamos Single-AZ, que cuesta la mitad y se cae si falla su zona.
+
+Si no vas a continuar, elimina en este orden: RDS (sin snapshot final ni backups retenidos), subnet group, security group `it-tickets-db`, objetos y bucket, y secreto. Después sigue la limpieza de la [etapa 01](../01-ec2/#costo-y-limpieza).
+
+### Solo con Terraform
+
+Con la etapa 01 aplicada con Terraform:
 
 ```bash
-cd app && docker compose -f compose.aws.yaml up -d
-```
-
-### Si no vas a continuar el taller
-
-Elimina en este orden: RDS (sin snapshot final ni backups retenidos), subnet group, security group `it-tickets-db`, objetos y bucket, y secreto. Después sigue la limpieza de la [sesión 1](../01-ec2/#si-no-vas-a-continuar-el-taller).
-
-### Si perdiste esta sesión
-
-Necesitas la sesión 1 aplicada con Terraform:
-
-```bash
-cd labs/02-managed-services/terraform
+cd labs/02-persistencia/terraform
 terraform init
 terraform apply
 terraform output -raw env
 ```
 
-Agrega esas líneas al `.env` de la instancia y ejecuta `docker compose -f compose.aws.yaml up --build -d`. Empezarás con una base vacía. Para eliminarlo, ejecuta `terraform destroy` aquí antes que en la sesión 1; **borra la base y los adjuntos**.
+Agrega esas líneas al `.env` de la instancia, quita `db` de `COMPOSE_PROFILES` y ejecuta `docker compose stop db && docker compose up --build -d`. Empezarás con una base vacía, salvo que ejecutes antes `migrar-datos.sh`. Para eliminarlo, ejecuta `terraform destroy` aquí antes que en la etapa 01; **borra la base y los adjuntos**.
 
 ## Problemas frecuentes
 
@@ -253,9 +273,11 @@ Agrega esas líneas al `.env` de la instancia y ejecuta `docker compose -f compo
 | `Unable to locate credentials` | La instancia no tiene el rol: **Actions → Security → Modify IAM role**. |
 | `migrar-datos.sh`: `relation ... already exists` | RDS ya tiene tablas, por una migración anterior o porque la aplicación arrancó antes. No se cambió nada. Si los totales coinciden, continúa. |
 | `Agrega DB_HOST a .env` | Falta esa variable en `.env`. |
-| `terraform destroy`: `object with no attributes` | Destruiste antes la sesión 1. Ejecuta `terraform apply` en ella, después `destroy` en la 2 y al final en la 1. |
+| `terraform destroy`: `object with no attributes` | Destruiste antes la etapa 01. Ejecuta `terraform apply` en ella, después `destroy` en la 02 y al final en la 01. |
 | La descarga muestra `Request has expired` | La URL firmada caducó. Descarga el archivo de nuevo desde el ticket. |
 
 La conexión con RDS va cifrada (`PGSSLMODE=require`). En producción, comprueba también la identidad del servidor con `verify-full` y los [certificados de RDS](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/PostgreSQL.Concepts.General.SSL.html).
 
 **Referencias:** [RDS en una VPC](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_VPC.WorkingWithRDSInstanceinaVPC.html) · [URL firmadas](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html) · [Secrets Manager](https://docs.aws.amazon.com/secretsmanager/latest/userguide/retrieving-secrets.html) · [Import en Terraform](https://developer.hashicorp.com/terraform/language/import)
+
+**Siguiente:** [03 · Caché administrada](../03-cache/).

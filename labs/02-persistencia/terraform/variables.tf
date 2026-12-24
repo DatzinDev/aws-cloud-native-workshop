@@ -5,7 +5,7 @@ variable "region" {
 }
 
 variable "name" {
-  description = "Prefijo de los recursos; usa el mismo que en la sesión 1."
+  description = "Prefijo de los recursos; usa el mismo que en la etapa 01."
   type        = string
   default     = "it-tickets-tf"
 }
