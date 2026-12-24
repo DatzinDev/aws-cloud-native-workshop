@@ -1,64 +1,76 @@
-# --- Load balancer ---
+# The load balancer, created by stage 06.
+data "terraform_remote_state" "lb" {
+  backend = "local"
+
+  config = {
+    path = "${path.module}/../../06-escalamiento/terraform/terraform.tfstate"
+  }
+}
+
+locals {
+  lb = data.terraform_remote_state.lb.outputs
+}
+
+# --- The compiled frontend ---
+# A second bucket: attachments and the app's own files have different owners, lifetimes and readers.
+
+resource "aws_s3_bucket" "frontend" {
+  bucket_prefix = "${var.name}-web-"
+  force_destroy = true # Lab only: destroy also deletes the files.
+}
+
+resource "aws_s3_bucket_public_access_block" "frontend" {
+  bucket = aws_s3_bucket.frontend.id
+
+  block_public_acls       = true
+  block_public_policy     = true
+  ignore_public_acls      = true
+  restrict_public_buckets = true
+}
+
+# Origin access control: CloudFront signs its requests, so the bucket can stay private.
+resource "aws_cloudfront_origin_access_control" "frontend" {
+  name                              = var.name
+  origin_access_control_origin_type = "s3"
+  signing_behavior                  = "always"
+  signing_protocol                  = "sigv4"
+}
+
+resource "aws_s3_bucket_policy" "frontend" {
+  bucket = aws_s3_bucket.frontend.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "OnlyOurDistribution"
+      Effect    = "Allow"
+      Principal = { Service = "cloudfront.amazonaws.com" }
+      Action    = "s3:GetObject"
+      Resource  = "${aws_s3_bucket.frontend.arn}/*"
+      Condition = { StringEquals = { "AWS:SourceArn" = aws_cloudfront_distribution.app.arn } }
+    }]
+  })
+}
+
+# --- The load balancer now answers to CloudFront ---
 
 data "aws_ec2_managed_prefix_list" "cloudfront" {
   name = "com.amazonaws.global.cloudfront.origin-facing"
 }
 
-resource "aws_security_group" "alb" {
-  name        = "${var.name}-alb"
-  description = "IT Tickets load balancer"
-  vpc_id      = local.network.vpc_id
-  tags        = { Name = "${var.name}-alb" }
-}
-
 resource "aws_vpc_security_group_ingress_rule" "alb_from_cloudfront" {
-  security_group_id = aws_security_group.alb.id
+  security_group_id = local.lb.alb_security_group_id
+  description       = "HTTP from CloudFront"
   prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
   ip_protocol       = "tcp"
   from_port         = 80
   to_port           = 80
 }
 
-resource "aws_vpc_security_group_egress_rule" "alb_to_task" {
-  security_group_id            = aws_security_group.alb.id
-  referenced_security_group_id = aws_security_group.task.id
-  ip_protocol                  = "tcp"
-  from_port                    = 8000
-  to_port                      = 8000
+# --- One address, two origins ---
+
+data "aws_cloudfront_cache_policy" "optimized" {
+  name = "Managed-CachingOptimized"
 }
-
-resource "aws_lb" "app" {
-  name            = var.name
-  security_groups = [aws_security_group.alb.id]
-  subnets         = local.network.public_subnet_ids
-}
-
-resource "aws_lb_target_group" "app" {
-  name                 = var.name
-  vpc_id               = local.network.vpc_id
-  target_type          = "ip"
-  protocol             = "HTTP"
-  port                 = 8000
-  deregistration_delay = 30
-
-  health_check {
-    path    = "/api/health"
-    matcher = "200"
-  }
-}
-
-resource "aws_lb_listener" "http" {
-  load_balancer_arn = aws_lb.app.arn
-  protocol          = "HTTP"
-  port              = 80
-
-  default_action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.app.arn
-  }
-}
-
-# --- HTTPS for the browser ---
 
 data "aws_cloudfront_cache_policy" "disabled" {
   name = "Managed-CachingDisabled"
@@ -68,14 +80,38 @@ data "aws_cloudfront_origin_request_policy" "all_viewer" {
   name = "Managed-AllViewer"
 }
 
+# What "try_files $uri /index.html" did in Nginx. It runs only for the S3 behavior:
+# an API error must reach the browser as it is, never turned into the home page.
+resource "aws_cloudfront_function" "spa" {
+  name    = "${var.name}-spa"
+  runtime = "cloudfront-js-2.0"
+  code    = <<-EOF
+    function handler(event) {
+      var request = event.request;
+      // A path without a file extension is a page of the app, not a file.
+      if (!request.uri.split('/').pop().includes('.')) {
+        request.uri = '/index.html';
+      }
+      return request;
+    }
+  EOF
+}
+
 resource "aws_cloudfront_distribution" "app" {
-  comment     = var.name
-  enabled     = true
-  price_class = "PriceClass_100"
+  comment             = var.name
+  enabled             = true
+  price_class         = "PriceClass_100"
+  default_root_object = "index.html"
 
   origin {
-    origin_id   = "alb"
-    domain_name = aws_lb.app.dns_name
+    origin_id                = "frontend"
+    domain_name              = aws_s3_bucket.frontend.bucket_regional_domain_name
+    origin_access_control_id = aws_cloudfront_origin_access_control.frontend.id
+  }
+
+  origin {
+    origin_id   = "api"
+    domain_name = local.lb.alb_dns_name
 
     custom_origin_config {
       http_port              = 80
@@ -85,9 +121,24 @@ resource "aws_cloudfront_distribution" "app" {
     }
   }
 
-  # The API returns private data: never cache it, and forward Authorization.
+  # Static files: the same for everyone, so they can be cached at the edge.
   default_cache_behavior {
-    target_origin_id         = "alb"
+    target_origin_id       = "frontend"
+    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods        = ["GET", "HEAD"]
+    cached_methods         = ["GET", "HEAD"]
+    cache_policy_id        = data.aws_cloudfront_cache_policy.optimized.id
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.spa.arn
+    }
+  }
+
+  # The API returns private data: never cache it, and forward Authorization, the query string and the body.
+  ordered_cache_behavior {
+    path_pattern             = "/api/*"
+    target_origin_id         = "api"
     viewer_protocol_policy   = "redirect-to-https"
     allowed_methods          = ["GET", "HEAD", "OPTIONS", "PUT", "POST", "PATCH", "DELETE"]
     cached_methods           = ["GET", "HEAD"]
