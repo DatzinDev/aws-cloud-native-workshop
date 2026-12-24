@@ -1,0 +1,2 @@
+flowchart LR
+    A["RabbitMQ + worker + SMTP"] -->|"Aislar fallos de correo, reducir procesos"| B["SQS + DLQ + Lambda + SES"]

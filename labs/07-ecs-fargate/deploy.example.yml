@@ -1,0 +1,66 @@
+# Example for the CI/CD demo. It is not active: GitHub only runs files in .github/workflows/.
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  id-token: write # Lets the job request temporary AWS credentials (OIDC).
+  contents: read
+
+concurrency: deploy
+
+env:
+  AWS_REGION: us-east-1
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r requirements.txt -r requirements-dev.txt && python -m pytest
+        working-directory: backend
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+
+      - name: Build and push the API image
+        id: image
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/it-tickets-api:${{ github.sha }}
+        run: |
+          docker build --target api -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "uri=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Download the current task definition
+        run: aws ecs describe-task-definition --task-definition it-tickets --query taskDefinition > task-definition.json
+
+      - uses: aws-actions/amazon-ecs-render-task-definition@v1
+        id: task
+        with:
+          task-definition: task-definition.json
+          container-name: app
+          image: ${{ steps.image.outputs.uri }}
+
+      - uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.task.outputs.task-definition }}
+          cluster: it-tickets
+          service: it-tickets
+          wait-for-service-stability: true

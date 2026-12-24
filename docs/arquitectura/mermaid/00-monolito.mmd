@@ -1,0 +1,27 @@
+flowchart LR
+    U["Navegador · User / IT"]
+    subgraph HOST["Servidor propio · Linux"]
+        direction TB
+        subgraph COMPOSE["Docker Compose"]
+            direction TB
+            NX["Nginx · reverse proxy"]
+            APP["IT Tickets · React + FastAPI · JWT local"]
+            DB["PostgreSQL"]
+            CACHE["Redis · cache-aside"]
+            FS["Volumen de adjuntos"]
+            CR["Cron · vencimientos"]
+            Q["RabbitMQ · notificaciones"]
+            W["Worker Python"]
+            MAIL["SMTP local de pruebas"]
+        end
+    end
+    U -->|HTTP local| NX
+    NX --> APP
+    APP -->|SQL| DB
+    APP -->|cache-aside| CACHE
+    APP -->|adjuntos| FS
+    APP -->|ticket creado tras commit| Q
+    CR -. consulta vencimientos con lógica compartida .-> APP
+    CR -->|ticket_due| Q
+    Q -->|consume| W
+    W -->|envía correo| MAIL

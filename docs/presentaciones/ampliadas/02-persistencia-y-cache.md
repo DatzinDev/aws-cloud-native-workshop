@@ -258,7 +258,7 @@ Crear RDS, bucket y ElastiCache. Ver grupos de seguridad y permisos.
 Listar instancias RDS, buckets y cachés; probar acceso con el rol de la app.
 
 **Terraform**
-Declarar subredes/SG, instancia RDS y bucket. Asegurar estado Terraform y secretos.
+Declarar SG, instancia RDS, bucket, secreto y nodo de caché, en dos capas que leen la red de la etapa 01. La contraseña no queda en el estado.
 
 **Evidencia**
 Crear ticket, adjuntar, reiniciar app, validar lectura y comparar con/sin caché.
@@ -267,6 +267,6 @@ Crear ticket, adjuntar, reiniciar app, validar lectura y comparar con/sin caché
 
 **Notas para instructor**
 
-No usar contraseñas reales en variables de Terraform versionadas; el state puede contener secretos. Mantener backup/export y rollback. Confirmar que el lab real del repo contempla la V3.
+Guías: [labs/02-persistencia](../../../labs/02-persistencia/) y [labs/03-cache](../../../labs/03-cache/). El Terraform usa valores efímeros y `_wo` para que la contraseña no llegue al estado. Mantener el origen como vuelta atrás hasta validar. La cabecera `X-App-Cache` de `/api/tickets` muestra miss y hit.
 
 ---

@@ -5,3 +5,5 @@ psycopg[binary]==3.3.10
 PyJWT[crypto]==2.13.0
 python-multipart==0.0.32
 boto3==1.45.8
+redis==8.2.1
+pika==1.5.2

@@ -1,23 +1,20 @@
-import os
 from contextlib import asynccontextmanager
-from datetime import timedelta, timezone
+from datetime import timezone
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
-from fastapi.staticfiles import StaticFiles
+from fastapi import Depends, FastAPI, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import auth, notifications
+from . import auth, cache, notifications, tickets
 from .auth import check_password, create_token, get_user, secret, seed_users
-from .database import Attachment, Base, Comment, Session as DBSession, Ticket, User, engine, get_db, now
+from .database import Attachment, Base, Comment, Session as DBSession, Ticket, User, engine, get_db
 from .storage import delete_file, download_response, save_file
 
 MAX_FILE_SIZE = 10 * 1024 * 1024
-TICKET_DUE_MINUTES = int(os.getenv("TICKET_DUE_MINUTES", "1440"))
 
 
 @asynccontextmanager
@@ -30,7 +27,8 @@ async def lifespan(app):
     yield
 
 
-app = FastAPI(title="IT Tickets", lifespan=lifespan)
+# Everything lives under /api, so one proxy rule (Nginx, later CloudFront) reaches the whole backend.
+app = FastAPI(title="IT Tickets", lifespan=lifespan, docs_url="/api/docs", openapi_url="/api/openapi.json")
 
 
 class Input(BaseModel):
@@ -113,23 +111,25 @@ def me(user: User = Depends(get_user)):
 
 
 @app.get("/api/tickets")
-def list_tickets(user: User = Depends(get_user), db: Session = Depends(get_db)):
-    query = select(Ticket).order_by(Ticket.id.desc())
-    if user.role != "IT":
-        query = query.where(Ticket.user_id == user.id)
-    return [ticket_data(t) for t in db.scalars(query)]
+def list_tickets(response: Response, user: User = Depends(get_user), db: Session = Depends(get_db)):
+    # Cache-aside: try the cache, fall back to the database, then store the answer.
+    result = cache.get(user)
+    if cache.client:
+        response.headers["X-App-Cache"] = "miss" if result is None else "hit"
+    if result is None:
+        query = select(Ticket).order_by(Ticket.id.desc())
+        if user.role != "IT":
+            query = query.where(Ticket.user_id == user.id)
+        result = [ticket_data(t) for t in db.scalars(query)]
+        cache.put(user, result)
+    return result
 
 
 @app.post("/api/tickets", status_code=201)
 def create_ticket(data: TicketInput, user: User = Depends(get_user), db: Session = Depends(get_db)):
     if user.role != "User":
         raise HTTPException(403, "Solo User puede crear solicitudes")
-    ticket = Ticket(**data.model_dump(), user_id=user.id, due_at=now() + timedelta(minutes=TICKET_DUE_MINUTES))
-    db.add(ticket)
-    db.commit()
-    db.refresh(ticket)
-    notifications.ticket_created(ticket)
-    return ticket_data(ticket)
+    return ticket_data(tickets.create_ticket(db, user.id, data.subject, data.description))
 
 
 @app.get("/api/tickets/{ticket_id}")
@@ -155,8 +155,8 @@ def update_ticket(ticket_id: int, data: TicketUpdate, user: User = Depends(get_u
     ticket.status = data.status
     ticket.priority = data.priority
     db.commit()
-    if ticket.status == "resolved":
-        notifications.ticket_resolved(ticket)
+    cache.invalidate(ticket)
+    notifications.ticket_updated(ticket)
     return ticket_data(ticket)
 
 
@@ -199,8 +199,3 @@ def download(ticket_id: int, attachment_id: int, user: User = Depends(get_user),
         raise HTTPException(404, "Archivo no encontrado")
     return response
 
-
-# The compiled frontend and API are served by one process in the initial monolith.
-static = Path(__file__).resolve().parents[1] / "static"
-if static.is_dir():
-    app.mount("/", StaticFiles(directory=static, html=True), name="frontend")

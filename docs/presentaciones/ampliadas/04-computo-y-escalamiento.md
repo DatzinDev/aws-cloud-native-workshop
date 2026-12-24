@@ -234,7 +234,7 @@ Configurar ALB, ASG y probar reemplazo. Después crear ECR, task definition y EC
 Publicar imagen versionada; consultar tareas y forzar nuevo deployment.
 
 **Terraform**
-Declarar ALB, target group, cluster, service, roles y políticas de escala.
+Declarar ALB, launch template y Auto Scaling group; después repositorios, roles, task definition, servicio y la regla del listener que hace el corte.
 
 **Evidencia**
 Ejecutar nueva versión, terminar una instancia/task, revisar health y persistencia del ticket.
@@ -243,6 +243,6 @@ Ejecutar nueva versión, terminar una instancia/task, revisar health y persisten
 
 **Notas para instructor**
 
-Planificar transición y rollback. Probar salida a servicios con NAT o VPC endpoints, revisar costo. No destruir el estado antes de validar. Las prácticas exactas requieren testing de la infraestructura.
+Guías: [labs/06-escalamiento](../../../labs/06-escalamiento/) y [labs/07-ecs-fargate](../../../labs/07-ecs-fargate/). El corte es una regla del listener hacia las tareas; borrarla es la vuelta atrás. Instancias y tareas usan subnets públicas con IP propia para salir, y el balanceador atiende HTTP solo a la IP del participante hasta la etapa 08. La cabecera `X-Served-By` muestra qué réplica respondió.
 
 ---
