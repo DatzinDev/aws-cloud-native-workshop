@@ -6,34 +6,39 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Objetivo
 
-Curso intensivo de Datzin: **De Linux a cloud native con AWS**. El instructor es Alejandro Zárate. Es un taller virtual para amigos desarrolladores, ingenieros de datos e IA, con experiencia en despliegues en VMs Linux y herramientas open source, pero sin experiencia en cloud. Son cuatro sesiones de 2 horas (8 horas) y **el curso se repetirá**: no escribir fechas ni horarios en el material. Cada alumno usa su propia cuenta AWS, preparada antes de la primera sesión con [labs/00-preparacion](labs/00-preparacion/README.md); el presupuesto anunciado es de 10 USD. No convertir el curso en una certificación ni en un curso de desarrollo web.
+Curso de Datzin: **De Linux a cloud native con AWS**. El instructor es Alejandro Zárate. Es un taller para desarrolladores, ingenieros de datos e IA con experiencia en despliegues en Linux y herramientas open source, pero sin experiencia en cloud. Cada alumno usa su propia cuenta AWS, preparada con [labs/preparacion](labs/preparacion/README.md).
 
-El objetivo es que cada alumno termine con un sistema operativo en AWS y comprenda qué problema resuelve cada servicio, cómo configurarlo manualmente y cómo automatizarlo.
+El sistema arranca completo en un servidor Linux y evoluciona en **once estados (00 a 10)**; cada uno reemplaza una responsabilidad por un servicio de AWS. El objetivo es que el alumno entienda qué problema resuelve cada servicio, **por qué podría no usarlo**, cómo configurarlo a mano y cómo automatizarlo. El estado 10 no es "mejor" que el 00: el objetivo es saber elegir. No convertir el curso en una certificación ni en un curso de desarrollo web.
+
+**El orden 00→10 está congelado. El número de sesiones, los minutos y el presupuesto no:** se decidirán después de impartir el curso una vez y medirlo. No escribir fechas, horarios, duraciones ni un costo total prometido en el material. Puede haber etapas que solo demuestre el instructor.
 
 ## Repositorio y estado actual
 
 - Repo: `DatzinDev/aws-cloud-native-workshop`. Lee primero [README.md](README.md).
-- Ya existe el monolito funcional de referencia: Python/FastAPI, SQLAlchemy, PostgreSQL, React/Vite, Dockerfile multietapa y Docker Compose. Frontend y API se sirven desde una imagen; adjuntos y base de datos usan volúmenes locales.
-- `backend/app/main.py`: endpoints y lógica del sistema; `database.py`: modelos y DB; `auth.py`: JWT local, autenticación y usuarios demo. `backend/tests/test_api.py`: pruebas de API.
-- `frontend/`: interfaz simple. `compose.yaml` y `.env.example` permiten ejecutar el monolito. Usar datos ficticios y cambiar credenciales fuera del entorno local.
-- Los cuatro laboratorios tienen guía, código y Terraform, probados en LocalStack pero **sin ensayar en AWS**.
-- [Presentaciones y guiones](docs/presentaciones/README.md): cuatro decks PDF (38 diapositivas) y Markdown con notas del instructor, comandos, conceptos y fuentes oficiales. Los PDF son copias visuales; los Markdown son guiones editables. Los ejemplos de HCL son ilustrativos.
-- No se ha verificado el despliegue real en AWS; no marcar esa tarea como terminada. Revisar estado del repo y ejecutar pruebas antes de tocar código.
+- `backend/app/`: `main.py` (endpoints), `tickets.py` (reglas compartidas para crear tickets), `database.py` (modelos), `auth.py` (login local o Cognito), `storage.py` (disco o S3), `cache.py` (cache-aside con Redis), `notifications.py` (publica en RabbitMQ o SQS; programa en Scheduler), `worker.py` (envía los correos), `reminders.py` (comando que ejecuta cron).
+- `frontend/`: interfaz React. `nginx/`: proxy que sirve el frontend compilado y reenvía `/api`.
+- `compose.yaml`: el sistema completo, con un perfil por servicio propio. `Dockerfile`: dos targets, `api` y `web`.
+- `labs/NN-*/`: una carpeta por etapa con guía, scripts y `terraform/`. `labs/preparacion/`: cuenta, herramientas y tabla de costos.
+- `docs/arquitectura/`: matriz de decisiones, fuentes y diagramas Mermaid. `docs/presentaciones/ampliadas/`: 70 diapositivas en seis bloques, con las 21 láminas V3 (`arquitectura/`); las produce otro flujo, aquí solo se corrigen los Markdown cuando contradicen los labs.
+- **Probado en local:** pytest, build del frontend y el Compose completo de la etapa 00 con `labs/00-monolito/probar.sh`.
+- **Ensayado en emulador (LocalStack):** las diez capas de Terraform aplican en orden, y los flujos de Lambda de las etapas 04, 05 y 10 funcionan contra la base emulada.
+- **No verificado en AWS real:** ninguna etapa. Alejandro ensaya el curso como alumno en su cuenta; no marcar esa tarea como terminada ni ejecutar nada contra AWS sin autorización. Los pasos de consola de las guías se escribieron sin ver la consola y pueden diferir.
 
 ## Comandos
 
 ```bash
-# Sistema completo en http://localhost:8080
+# Sistema completo: http://localhost:8080 (aplicación) y http://localhost:8025 (correos de prueba)
 cp .env.example .env
-docker compose up --build
-docker compose down      # conserva los datos; con -v BORRA la base y los adjuntos
+docker compose up --build -d
+./labs/00-monolito/probar.sh   # flujo User/IT contra la API; admite una URL como argumento
+docker compose down            # conserva los datos; con -v BORRA la base, los adjuntos y la cola
 
 # Pruebas, desde backend/ (SQLite temporal, sin Docker)
 python -m pip install -r requirements.txt -r requirements-dev.txt
 python -m pytest
 python -m pytest tests/test_api.py::TicketTests::test_ticket_lifecycle
 
-# Desarrollo sin Docker: API desde backend/ (Compose no publica PostgreSQL, usar SQLite)
+# Desarrollo sin Docker: API desde backend/ (sin caché ni cola; usar SQLite)
 DATABASE_URL=sqlite:///dev.db JWT_SECRET=local-dev-secret-at-least-32-characters \
 DEMO_USER_PASSWORD=student-demo-only DEMO_IT_PASSWORD=it-demo-only \
 python -m uvicorn app.main:app --reload
@@ -41,83 +46,91 @@ python -m uvicorn app.main:app --reload
 # Frontend desde frontend/ (Vite redirige /api a localhost:8000)
 npm ci
 npm run dev
+
+# Paquete de una función Lambda (usa Docker): carpeta de salida y handler
+./labs/04-notificaciones/lambda/build.sh labs/04-notificaciones/lambda/build labs/04-notificaciones/lambda/handler.py
 ```
 
 Usar `python -m pytest`, no `pytest`: así `backend/` queda en la ruta de importación. `npm run build` es la única comprobación del frontend; no hay linter.
 
+## Un solo código, once estados
+
+Las variables de entorno deciden qué usa la aplicación. **Cada variable activa una sola pieza**; no activar un servicio por una variable colateral.
+
+| Etapa | En `.env` / task definition | Efecto |
+|---|---|---|
+| 00–01 | `COMPOSE_PROFILES=db,cache,queue,cron` | Todo local |
+| 02 | quita `db`; `DB_HOST`, `DB_SECRET_ARN`, `PGSSLMODE`, `S3_BUCKET` | RDS, Secrets Manager y S3 |
+| 03 | quita `cache`; `REDIS_URL=rediss://…` | ElastiCache |
+| 04 | quita `queue`; `QUEUE_URL`, `QUEUE_ARN`, `NOTIFY_EMAIL` | SQS en lugar de RabbitMQ (`QUEUE_URL` gana) |
+| 05 | quita `cron`; `SCHEDULE_GROUP`, `SCHEDULER_ROLE_ARN` | Un horario por ticket |
+| 06 | el `.env` completo vive en un secreto | Réplicas idénticas, mismo `JWT_SECRET` |
+| 07 | las mismas variables en la task definition | ECS |
+| 08 | — (la tarea pierde el contenedor `web`) | S3 + CloudFront |
+| 09 | `COGNITO_ISSUER`, `COGNITO_CLIENT_ID`, `COGNITO_DOMAIN` | Cognito; desactiva el login local |
+| 10 | — (dos funciones Lambda nuevas) | Entrada de sistemas externos |
+
 ## Detalles del código
 
-- El mount de `static` en `main.py` debe quedar después de todas las rutas `/api`; solo existe dentro de la imagen.
-- `storage.py` guarda los adjuntos en disco o en S3. Con S3, la descarga devuelve JSON con una URL firmada y `main.jsx` navega a ella.
-- El motor de base de datos y el almacenamiento se resuelven al importar; las pruebas definen el entorno antes de importar `app`.
-- No hay migraciones: `create_all` no modifica tablas existentes. Los usuarios demo ya creados tampoco cambian al editar las contraseñas del entorno.
+- Todas las rutas del backend viven bajo `/api` (también `/api/docs`): así una sola regla de proxy las alcanza. FastAPI ya no sirve el frontend.
+- El motor de base de datos, la caché, el almacenamiento y los clientes de AWS se resuelven al importar; las pruebas definen el entorno antes de importar `app`.
+- **No hay migraciones.** El modelo incluye desde el inicio las columnas de etapas posteriores (`cognito_sub`, `reminded_at`, `source`, `external_id`, tabla `sent_events`), porque `create_all` no modifica tablas existentes. Cambiar una tabla ya desplegada exige introducir una herramienta de migraciones.
 - Todo endpoint de un ticket pasa por `accessible_ticket()`, que responde 404 (no 403) ante tickets ajenos para no revelar que existen.
 - Las fechas se guardan en UTC sin zona (`now()`) y se devuelven con zona (`iso()`).
+- Caché: una entrada por ámbito (`tickets:it`, `tickets:user:<id>`), TTL corto, invalidación después del commit y lectura de la base si Redis falla. `GET /api/tickets` informa `X-App-Cache: hit|miss`.
+- Eventos: se publican **después** del commit y un fallo solo se registra. Contrato `{type, event_id, ticket_id, recipient}`; `event_id` es determinista (`ticket_due:7`). No se promete exactamente-una-vez: las guías explican la ventana y cuándo haría falta un *outbox*.
+- `worker.handle()` es la lógica compartida por el worker local (RabbitMQ + SMTP) y la Lambda (`labs/04-notificaciones/lambda/handler.py`, SQS + SES). Con base de datos descarta duplicados (`sent_events`) y recordatorios de tickets resueltos; sin ella (Lambda en la etapa 04) no puede.
+- `tickets.create_ticket()` la usan la API y, en la etapa 10, `create_from_alert()`: la restricción única `source + external_id` hace idempotente una alerta repetida. Los tickets de alertas pertenecen a `monitoreo@example.com`, rol User sin contraseña; no hay tercer rol.
+- `auth.py` elige el login al arrancar: con `COGNITO_ISSUER` valida access tokens de Cognito; sin él, usa el login local. `GET /api/config` se lo indica al frontend.
 - El frontend no usa el plugin de React para Vite: cada `.jsx` debe importar `React`.
 - Interfaz, errores de la API y material en español; código, identificadores y comentarios en inglés.
 
-- `notifications.py` publica en SQS y crea o cancela un schedule por ticket después del commit. Un fallo ahí se registra en el log y no rompe la petición. El mensaje es `{type, ticket_id, recipient}`; lo consume `labs/04-event-driven/lambda/worker.py`.
-- `auth.py` elige el login al arrancar: con `COGNITO_ISSUER` valida access tokens de Cognito; sin él, usa el login local. `GET /api/config` se lo indica al frontend.
+## Terraform
+
+- Una capa por etapa en `labs/NN-*/terraform/`, con estado local fuera de Git. Cada capa lee los outputs de las anteriores con `terraform_remote_state` y usa el prefijo `it-tickets-tf` y una VPC propia: **no toca los recursos creados a mano**. Única excepción: la demo de `import` del bucket en la etapa 02.
+- Cuando una etapa cambia un recurso de una capa anterior, esa etapa entrega un archivo de variables y **se vuelve a aplicar la capa anterior**: la 05 conecta la Lambda de la 04 a la VPC (`stage04_tfvars`); la 08 quita Nginx de la tarea de la 07 (`serve_frontend = false`); la 09 le agrega Cognito (`stage07_tfvars`).
+- La 07 hace el corte con una regla del listener del balanceador de la 06; borrarla es la vuelta atrás.
+- Secretos con valores efímeros y `_wo`: no quedan en el estado ni en el plan.
+- Las funciones Lambda en la VPC (05 y 10) salen por un NAT gateway creado en la 05. Instancias y tareas usan subnets públicas con IP propia y security groups cerrados.
 
 ## Ensayo con LocalStack
 
-Las cuatro sesiones se ensayaron con LocalStack Pro, que necesita una licencia propia; el token nunca va en este repositorio. Para repetirlo:
+Necesita LocalStack Pro con licencia propia; el token nunca va en este repositorio. Para repetirlo:
 
-- Trabajar en una copia de `labs/`, para no dejar estado de Terraform en el repositorio.
+- Trabajar en una copia de `labs/` y `backend/`, para no dejar estado de Terraform en el repositorio.
 - Usar credenciales falsas, `AWS_ENDPOINT_URL`, `AWS_ENDPOINT_URL_S3` (`http://s3.localhost.localstack.cloud:4566`) y `AWS_CONFIG_FILE=/dev/null`, para no tocar la cuenta real.
-- `ENFORCE_IAM=1` evalúa las políticas; probar la aplicación con un usuario que solo tenga la política del lab.
-- En la sesión 3, ajustar la aplicación con `extra_environment` (`PGPORT=4510`, `PGSSLMODE=prefer`, endpoints, `COGNITO_ISSUER`, `COGNITO_DOMAIN`).
-- En la sesión 4, verificar el correo con `aws ses verify-email-identity` y quitar de la copia `aws_sesv2_email_identity` y la condición `ses:FromAddress`.
+- `ENFORCE_IAM=1` evalúa las políticas.
+- En la copia de la capa 04: verificar el correo con `aws ses verify-email-identity` y quitar `aws_sesv2_email_identity` y la condición `ses:FromAddress`.
+- En la copia de la capa 08: sustituir los `data` de políticas administradas de CloudFront por sus identificadores publicados.
+- La capa 09 falla al crear `aws_cognito_managed_login_branding`; el resto se crea.
+- Para que las Lambda lleguen a la base emulada: `PGPORT=4510`, `PGSSLMODE=prefer` y, sin TLS en la caché, `REDIS_URL` vacío.
 
-No emula: el arranque por `user_data`, TLS obligatorio en RDS, aislamiento de security groups, Service Quotas, las políticas administradas de CloudFront, subidas `multipart` por CloudFront, el estilo de managed login, el correo en `userInfo`, las etiquetas de SES v2 ni la condición `ses:FromAddress`. **Eso solo se valida en AWS.**
+No emula: el arranque por `user_data` (ni por tanto el Auto Scaling group real), TLS obligatorio en RDS y ElastiCache, aislamiento de security groups y rutas (NAT), Service Quotas, las políticas administradas de CloudFront, subidas `multipart` por CloudFront, el estilo de managed login, el correo en `userInfo`, las etiquetas de SES v2 ni la condición `ses:FromAddress`. **Eso solo se valida en AWS.**
 
 ## Alcance funcional
 
-**User:** inicia sesión, crea sus tickets (asunto y descripción), comenta, sube/descarga adjuntos y consulta sus propios tickets. **IT:** inicia sesión, consulta todos los tickets, comenta, modifica prioridad/estado y resuelve. Estados actuales: `open`, `in_progress`, `resolved`. Cada ticket tiene fecha de vencimiento; en el monolito es 24 h desde creación. En la etapa final se notificará por correo de manera asíncrona y se programarán recordatorios de vencimiento. El objetivo no es desarrollar un producto complejo.
+**User:** inicia sesión, crea sus tickets (asunto y descripción), comenta, sube/descarga adjuntos y consulta sus propios tickets. **IT:** inicia sesión, consulta todos los tickets, comenta, modifica prioridad/estado y resuelve. Estados: `open`, `in_progress`, `resolved`. Cada ticket vence a los `TICKET_DUE_MINUTES` de crearse; al crearlo se envía un correo y, si vence sin resolverse, un recordatorio.
 
-Conservar el flujo funcional y las restricciones de acceso en las cuatro etapas. No agregar roles, microservicios de negocio, funcionalidades de CRM ni dependencias innecesarias.
-
-## Plan de sesiones
-
-En cada sesión: 15 min conceptos y arquitectura, 65 min laboratorio guiado en AWS Console, 15 min AWS CLI, 20 min Terraform, 5 min checkpoint. Explicar primero la consola y qué recurso hace qué; CLI para operar e inspeccionar y Terraform al cierre para reproducibilidad. Adaptar los tiempos al ensayo; en sesión 3 el push de la imagen por CLI también es prerrequisito de ECS.
-
-| Sesión | Servicios centrales | Resultado comprobable |
-|---|---|---|
-| 01 | IAM, VPC, EC2, Docker/Compose | Monolito en EC2 accesible mediante túnel/control de acceso; User crea ticket e IT lo resuelve. |
-| 02 | RDS PostgreSQL, S3, Secrets Manager, IAM | DB y adjuntos fuera de EC2, privados y accesibles por la aplicación con su rol; sobreviven al reemplazo del compute. |
-| 03 | ECR, ECS Fargate, ALB, CloudFront, Cognito | Imagen versionada, servicio saludable, acceso HTTPS, roles User/IT y mismo flujo sin depender de EC2. |
-| 04 | SQS + DLQ, Lambda, SES, EventBridge Scheduler, CloudWatch; demo de CI/CD | Evento de correo y recordatorio observable, cancelación al resolver, logs/errores/reintentos. |
-
-### Decisiones tomadas
-
-- **Región:** `us-east-1`. **Repositorio:** público, para clonarlo en EC2 sin credenciales.
-- **Orden de cada sesión:** consola, CLI y al final Terraform, que automatiza lo que se acaba de hacer a mano.
-- **Sesión 1:** SSH desde la IP del alumno y túnel al puerto 8080. Session Manager solo se menciona.
-- **Sesión 3:** ECS explícito (task definition, service, ALB) con la imagen monolítica detrás de CloudFront. Express Mode solo se menciona; el frontend no se separa.
-- **Un solo código para las cuatro sesiones:** las variables de entorno activan cada servicio (`DB_SECRET_ARN`, `S3_BUCKET`, `COGNITO_*`, `QUEUE_*`, `SCHEDULE*`). Sin ellas, la aplicación se comporta como el monolito local.
-- **Secretos:** la aplicación los lee con su rol, igual en EC2 que en ECS. El secreto lo gestiona el alumno, no RDS, para evitar la rotación automática.
-- **Terraform:** una capa por sesión en `labs/NN-*/terraform/`, con estado local fuera de Git; cada capa lee los outputs de la anterior. Usa nombres y VPC distintos de los recursos manuales y sirve para recuperar una sesión perdida. Única excepción: la demo de `import` del bucket en la sesión 2.
-- **En clase:** los alumnos aplican y destruyen la sesión 1. Las capas siguientes necesitan el estado de la anterior, así que las aplica el instructor antes de clase; en la sesión 2 los alumnos importan su bucket.
+Conservar el flujo funcional y las restricciones de acceso en los once estados. No agregar roles, microservicios de negocio, funcionalidades de CRM ni dependencias innecesarias.
 
 ## Trabajo pendiente — continuar en este orden
 
-1. **Ensayar etapa 01** en AWS, con autorización: seguir la guía como alumno, cronometrarla y corregir lo que no coincida con la consola.
-2. **Ensayar etapa 02** en AWS, con autorización, a continuación de la etapa 01.
-3. **Ensayar etapa 03** en AWS, con autorización. Atender sobre todo a los puntos que LocalStack no emula.
-4. **Ensayar etapa 04** en AWS, con autorización.
-5. **IaC**: una plantilla o configuración legible por etapa, variables y outputs. Seguir la estrategia de capas y estado descrita arriba; no ejecutar apply sobre recursos manuales sin adopción explícita o un entorno de demo separado. Mantener estado, credenciales y secretos fuera de Git. Revisar `terraform fmt`, `validate` y `plan`; documentar costos y cleanup.
-6. **Material docente**: conservar las cuatro presentaciones como guía. Preparar instrucciones paso a paso en cada `labs/NN-*/README.md`: prerequisitos, consola, comandos CLI, automatización Terraform, evidencia, troubleshooting y destrucción. Actualizar guiones/PDF si cambian decisiones. El examen lo hará Alejandro en Google Forms; no inventar criterios cuantitativos.
-7. **Ensayo end-to-end y costos**: ejecutar las etapas en una cuenta de práctica autorizada, cronometrarlas y registrar resultados/limitaciones. La estimación de costo está en `labs/00-preparacion`: contrastarla con la factura del ensayo, revisar los precios antes de cada edición y dar pasos de limpieza completos. Budget alert no es hard cap; explicar recursos con cobro incluso sin tráfico, egreso/red, snapshots y servicios auxiliares. No prometer que Free Tier cubre todo.
+1. **Ensayo en AWS real**, etapa por etapa y en orden, siguiendo cada guía como alumno: lo hace Alejandro. Corregir lo que no coincida con la consola. Puntos a vigilar: memoria de `t3.small` con ocho contenedores y la compilación; TLS de ElastiCache con `rediss://`; tiempo de arranque de las instancias del Auto Scaling group frente al *grace period*; salida de las Lambda por el NAT gateway; `ses:FromAddress`; managed login de Cognito; subida de adjuntos por CloudFront.
+2. **Medir tiempos y costos** del ensayo y, con eso, agrupar las etapas en sesiones. Contrastar la tabla de `labs/preparacion` con la factura.
+3. **Reexportar PDF y PPTX** de `docs/presentaciones/ampliadas/`: los Markdown de las diapositivas 8, 13, 26, 38, 50 y 60 se ajustaron a los labs.
+4. **Material anterior de cuatro sesiones** (`docs/presentaciones/0N-*.md` y PDF) y `compose.aws.yaml`: quedaron obsoletos; decidir si se retiran.
+5. El examen lo hará Alejandro en Google Forms; no inventar criterios cuantitativos.
 
 ## Reglas de implementación
 
-- Mantener el proyecto sencillo, humano y navegable: código directo, nombres claros; no sobreingeniería, microservicios de negocio, Kubernetes ni abstracciones prematuras.
-- El alumno debe poder seguir el curso acumulativamente y recuperar cada etapa con Terraform; mantener el monolito local ejecutable y no duplicar todo el código sin necesidad.
-- Priorizar documentación oficial vigente de AWS/HashiCorp y verificar servicios/modos de despliegue, límites regionales y dependencias antes de cerrar instrucciones. Las fuentes de las diapositivas están en los guiones.
-- Usar credenciales temporales/roles IAM, mínimo privilegio, RDS y S3 privados, no exponer secretos ni puertos de DB. No crear recursos facturables ni acceder a cuentas AWS sin autorización expresa. No aplicar Terraform destructivo sobre recursos ajenos.
-- No cambiar stack, alcance, fechas o identidad visual sin razón y sin confirmación si cambia la experiencia del curso.
-- Realizar cambios por etapas y commits pequeños, con comandos de prueba y evidencia real. No afirmar pruebas o despliegues que no se ejecutaron.
+- Mantener el proyecto sencillo, humano y navegable: código directo, nombres claros; no sobreingeniería, microservicios de negocio, Kubernetes, brokers adicionales ni abstracciones prematuras.
+- Cada etapa cambia **una** cosa observable. No agrupar cambios de forma que el alumno no vea el antes y el después. Compose local debe seguir funcionando completo y sin credenciales de AWS.
+- Cada guía explica: problema → alternativas (incluida quedarse como está) → decisión y lo que cuesta → consola → CLI → Terraform → comprobación → vuelta atrás → costo y limpieza.
+- Priorizar documentación oficial vigente de AWS/HashiCorp y verificar servicios, límites regionales y precios antes de cerrar instrucciones. Fuentes en `docs/arquitectura/FUENTES.md`.
+- Usar credenciales temporales/roles IAM, mínimo privilegio, RDS y S3 privados, no exponer secretos ni puertos internos. No crear recursos facturables ni acceder a cuentas AWS sin autorización expresa. No aplicar Terraform destructivo sobre recursos ajenos.
+- No cambiar stack, alcance, orden de etapas o identidad visual sin razón y sin confirmación.
+- Realizar cambios por etapas y commits pequeños, con evidencia real. No afirmar pruebas o despliegues que no se ejecutaron; distinguir siempre local, emulador y AWS real.
 
 ## Criterio de aceptación del taller
 
-El participante debe poder iniciar sesión como User y levantar un ticket con adjunto, ingresar como IT y resolverlo, comprobar la persistencia y autorización en RDS/Cognito/S3, observar la entrega de correo y recordatorios de prueba, identificar los recursos, logs y costes, y limpiar el ambiente. Evaluación: examen en Google Forms (instructor) y aplicación ejecutada exitosamente.
+Una persona que sabe desplegar en Linux puede seguir la evolución, entender por qué se tomó **y por qué podría rechazarse** cada decisión, y comprobar la aplicación en cada estado: User levanta un ticket con adjunto, IT lo resuelve, llegan el correo y el recordatorio, la autorización se mantiene y un sistema externo abre tickets sin duplicarlos. Al terminar distingue EC2, ECS, Fargate y Lambda; servicios dentro y fuera de su VPC; IAM, autenticación y autorización de negocio; contenedor y orquestación; y sabe por qué hacen falta reintentos e idempotencia. Identifica recursos, logs y costos, y limpia el ambiente. Evaluación: examen en Google Forms (instructor) y aplicación ejecutada con éxito.

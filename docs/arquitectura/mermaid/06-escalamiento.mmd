@@ -1,0 +1,61 @@
+flowchart LR
+    U["Navegador · User / IT"]
+    subgraph AWS["AWS Cloud · región elegida"]
+        direction TB
+        subgraph VPC["Amazon VPC · recursos de red"]
+            direction TB
+            subgraph PUB["Subredes entrada · 2 AZ"]
+                direction TB
+                ALB["Application Load Balancer"]
+            end
+            subgraph ASG["EC2 Auto Scaling Group · dos AZ"]
+                direction TB
+                subgraph EC1["EC2 réplica 1 · AZ 1 · Compose"]
+                    direction TB
+                    A1["Nginx · React + FastAPI"]
+                end
+                subgraph EC2["EC2 réplica 2 · AZ 2 · Compose"]
+                    direction TB
+                    A2["Nginx · React + FastAPI"]
+                end
+            end
+            subgraph DATA["Subredes privadas · datos independientes del cómputo"]
+                direction TB
+                DB["Amazon RDS · PostgreSQL"]
+                CACHE["Amazon ElastiCache · Redis OSS"]
+            end
+        end
+        FS["Amazon S3 · adjuntos privados"]
+        SEC["AWS Secrets Manager"]
+        IAM["IAM · roles y permisos"]
+        CW["Amazon CloudWatch · logs y métricas"]
+        subgraph ASYNC["Servicios administrados · fuera de nuestra VPC"]
+            direction TB
+            CR["Amazon EventBridge Scheduler"]
+            Q["Amazon SQS · notificaciones"]
+            W["AWS Lambda · worker correo"]
+            MAIL["Amazon SES"]
+            DLQ["Amazon SQS · DLQ"]
+        end
+    end
+    U -->|HTTPS o acceso controlado| ALB
+    ALB --> A1
+    ALB --> A2
+    A1 -->|SQL| DB
+    A1 -->|cache-aside| CACHE
+    A1 -->|adjuntos| FS
+    A1 -->|ticket creado tras commit| Q
+    A1 -. crea o cancela schedule .-> CR
+    A2 -->|SQL| DB
+    A2 -->|cache-aside| CACHE
+    A2 -->|adjuntos| FS
+    A2 -->|ticket creado tras commit| Q
+    A2 -. crea o cancela schedule .-> CR
+    CR -->|ticket_due| Q
+    Q -->|consume| W
+    W -->|envía correo| MAIL
+    Q -->|reintentos agotados| DLQ
+    W -. logs .-> CW
+    W -. conexión VPC · revalida estado .-> DB
+    A1 -. lee secreto .-> SEC
+    A2 -. lee secreto .-> SEC

@@ -21,12 +21,25 @@ Seis bloques temáticos, no seis sesiones obligatorias. La progresión V3 perman
 1. Explicar qué problema existe antes de enseñar el servicio.
 2. Comparar las alternativas de la tabla con el grupo. Preguntar por control, costo, fallo, latencia y esfuerzo operativo.
 3. Presentar la transición V3 y validar la nueva arquitectura.
-4. Hacer primero la demostración de consola; repetir con CLI y Terraform cuando el lab esté implementado.
+4. Hacer primero la demostración de consola; repetir con CLI y Terraform siguiendo la guía de cada etapa en [`labs/`](../../../labs/).
 
 El PDF completo y el PPTX son artefactos de presentación. Los Markdown incluyen guiones docentes, tablas, notas y fuentes. Las rutas de los iconos y diagramas son relativas. No hay fechas para poder reutilizarlo.
 
-## Nota para Claude
+## Bloques y prácticas
 
-La arquitectura V3 y el paquete de handoff previo son la fuente de verdad para el código. No agregar servicios de las comparativas al despliegue si no existe justificación en V3. Los labs descritos son objetivos didácticos; ajustar comandos y Terraform a la implementación real antes de publicar el repo. No prometer que el código actual ya soporta las etapas. Los diagramas fueron reutilizados intactos. El PPTX contiene texto, tablas nativas y notas editables; los diagramas V3 son imágenes.
+| Bloque | Etapas | Guías |
+|---|---|---|
+| 01 · Fundamentos y EC2 | 00, 01 | [00-monolito](../../../labs/00-monolito/) · [01-ec2](../../../labs/01-ec2/) |
+| 02 · Persistencia y caché | 02, 03 | [02-persistencia](../../../labs/02-persistencia/) · [03-cache](../../../labs/03-cache/) |
+| 03 · Eventos y asincronía | 04, 05 | [04-notificaciones](../../../labs/04-notificaciones/) · [05-recordatorios](../../../labs/05-recordatorios/) |
+| 04 · Cómputo y escalamiento | 06, 07 | [06-escalamiento](../../../labs/06-escalamiento/) · [07-ecs-fargate](../../../labs/07-ecs-fargate/) |
+| 05 · Frontend e identidad | 08, 09 | [08-frontend](../../../labs/08-frontend/) · [09-cognito](../../../labs/09-cognito/) |
+| 06 · Integraciones y operación | 10 | [10-integracion](../../../labs/10-integracion/) |
+
+## Estado del material
+
+Las guías y el Terraform de `labs/` implementan la progresión V3 y están ensayados en un emulador, no todavía en una cuenta real de AWS. Las diapositivas de práctica de los Markdown se ajustaron a esas guías; **el PDF y el PPTX se exportaron antes** y conservan el texto anterior en las diapositivas 8, 13, 26, 38, 50 y 60.
+
+Los servicios de las tablas comparativas que no están en la V3 no forman parte del despliegue. Los diagramas V3 se reutilizan intactos. El PPTX contiene texto, tablas nativas y notas editables; los diagramas son imágenes.
 
 Iconos de AWS obtenidos de la distribución diagrams 0.25.1 (no necesariamente el último paquete oficial): https://aws.amazon.com/architecture/icons/.

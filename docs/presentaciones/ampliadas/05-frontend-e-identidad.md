@@ -186,12 +186,12 @@ Publicar assets, invalidar caché cuando aplique, inspeccionar config.
 Declarar buckets, distribución, políticas, user pool y app client.
 
 **Evidencia**
-Deep link SPA, 401 sin token, 403 por rol/propiedad, adjunto privado y cambios de UI.
+Deep link SPA, 401 sin token, 403 por rol, 404 ante un ticket ajeno, adjunto privado y cambios de UI.
 
 **Decisión / idea clave:** El login no debe autorizar acceso a recursos de otros usuarios.
 
 **Notas para instructor**
 
-Preparar dominio, callback exacto y propagación CloudFront antes de demo. No incluir credenciales en repo o frontend. Mantener autenticación de integración separada si hace falta.
+Guías: [labs/08-frontend](../../../labs/08-frontend/) y [labs/09-cognito](../../../labs/09-cognito/). Se usa el dominio `cloudfront.net`; no hace falta dominio propio. Preparar el callback exacto y esperar la propagación de CloudFront antes de la demo. La API responde 404, no 403, ante un ticket ajeno, para no revelar que existe. La integración externa tiene su propia identidad en la etapa 10.
 
 ---

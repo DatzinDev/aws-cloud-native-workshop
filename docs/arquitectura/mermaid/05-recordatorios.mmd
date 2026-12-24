@@ -1,0 +1,47 @@
+flowchart LR
+    U["Navegador · User / IT"]
+    subgraph AWS["AWS Cloud · región elegida"]
+        direction TB
+        subgraph VPC["Amazon VPC · recursos de red"]
+            direction TB
+            subgraph HOST["Amazon EC2 · Linux + EBS"]
+                direction TB
+                subgraph COMPOSE["Docker Compose"]
+                    direction TB
+                    NX["Nginx · reverse proxy"]
+                    APP["IT Tickets · React + FastAPI · JWT local"]
+                end
+            end
+            subgraph DATA["Subredes privadas · datos independientes del cómputo"]
+                direction TB
+                DB["Amazon RDS · PostgreSQL"]
+                CACHE["Amazon ElastiCache · Redis OSS"]
+            end
+        end
+        FS["Amazon S3 · adjuntos privados"]
+        SEC["AWS Secrets Manager"]
+        IAM["IAM · roles y permisos"]
+        CW["Amazon CloudWatch · logs y métricas"]
+        subgraph ASYNC["Servicios administrados · fuera de nuestra VPC"]
+            direction TB
+            CR["Amazon EventBridge Scheduler"]
+            Q["Amazon SQS · notificaciones"]
+            W["AWS Lambda · worker correo"]
+            MAIL["Amazon SES"]
+            DLQ["Amazon SQS · DLQ"]
+        end
+    end
+    U -->|HTTPS o túnel de laboratorio| NX
+    NX --> APP
+    APP -->|SQL| DB
+    APP -->|cache-aside| CACHE
+    APP -->|adjuntos| FS
+    APP -->|ticket creado tras commit| Q
+    APP -. crea o cancela schedule .-> CR
+    CR -->|ticket_due| Q
+    Q -->|consume| W
+    W -->|envía correo| MAIL
+    Q -->|reintentos agotados| DLQ
+    W -. logs .-> CW
+    W -. conexión VPC · revalida estado .-> DB
+    APP -. lee secreto .-> SEC

@@ -226,7 +226,7 @@ Crear SQS/DLQ, Lambda, SES y Scheduler. Vincular permisos y trigger.
 Enviar mensaje de prueba, invocar Lambda y consultar schedules/atributos de cola.
 
 **Terraform**
-Declarar colas, políticas, funciones, event source mapping y schedules de ejemplo.
+Declarar colas, políticas, función y event source mapping; después el grupo de horarios, su rol y la salida de red del worker.
 
 **Evidencia**
 Forzar error, observar reintento/DLQ, cancelar ticket antes del recordatorio y verificar que no se notifica.
@@ -235,6 +235,6 @@ Forzar error, observar reintento/DLQ, cancelar ticket antes del recordatorio y v
 
 **Notas para instructor**
 
-En producción, schedule por ticket se crea desde aplicación por SDK, no con Terraform individual. Terraform declara recursos y roles base. El lab debe validar SES sandbox, idempotencia y políticas.
+Guías: [labs/04-notificaciones](../../../labs/04-notificaciones/) y [labs/05-recordatorios](../../../labs/05-recordatorios/). El horario de cada ticket lo crea la aplicación por SDK; Terraform declara solo el grupo y los roles. En la 04 la función aún no consulta la base y puede repetir un correo; en la 05 se conecta a la VPC, revalida el ticket y descarta duplicados. Esa conexión necesita un NAT gateway, que cobra por hora.
 
 ---

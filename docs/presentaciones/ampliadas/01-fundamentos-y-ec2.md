@@ -204,7 +204,7 @@ Crear ticket con adjunto, listar según rol, resolver, comprobar notificación y
 
 **Notas para instructor**
 
-El estado base propuesto por la V3 supone componentes funcionales; comprobar con Claude que existen en el código antes de impartir. Hacer visible que para CRUD pequeño quizá Redis y RabbitMQ ni siquiera son necesarios. En este curso partimos de ellos para comparar.
+El estado base existe en el código: `docker compose up` levanta Nginx, la aplicación, PostgreSQL, Redis, RabbitMQ, worker, SMTP de pruebas y cron ([labs/00-monolito](../../../labs/00-monolito/)). Hacer visible que para un CRUD pequeño quizá Redis y RabbitMQ ni siquiera son necesarios. En este curso partimos de ellos para comparar.
 
 ---
 
@@ -272,7 +272,7 @@ Validar tickets, adjuntos y correo. EC2, VPC y AWS tienen límites separados; EB
 Consola primero; aprender cómo se relacionan los recursos y luego repetir
 
 **Consola**
-Crear EC2, rol IAM, grupo de seguridad y EBS. Desplegar Compose y verificar HTTP.
+Crear VPC, grupo de seguridad, rol IAM y EC2 con su disco EBS. Desplegar Compose y abrir la aplicación por un túnel SSH.
 
 **CLI**
 Inspeccionar con aws sts get-caller-identity y aws ec2 describe-instances.
@@ -287,6 +287,6 @@ Prueba funcional, logs de app y costos. Eliminar recursos que ya no se utilicen.
 
 **Notas para instructor**
 
-Utilizar la región elegida, perfil temporal y las prácticas del repo cuando estén listas. Validar acceso seguro por SSM o SSH restringido si se usa. No pegar credenciales. La práctica es una guía conceptual, no un lab ensayado.
+Guías: [labs/00-monolito](../../../labs/00-monolito/) y [labs/01-ec2](../../../labs/01-ec2/). El acceso es por SSH restringido a la IP del participante y túnel; Session Manager solo se menciona. No pegar credenciales. Las guías están ensayadas en un emulador, no todavía en una cuenta real de AWS.
 
 ---
