@@ -1,5 +1,13 @@
 # Presentaciones del taller
 
+## Presentaciones ampliadas (arquitectura V3)
+
+**[Abrir el material actualizado](ampliadas/README.md)** — 70 diapositivas, seis bloques temáticos, 16 tablas comparativas y 21 diagramas progresivos.
+
+[PDF completo](ampliadas/curso-completo.pdf) · [PowerPoint editable](ampliadas/curso-completo.pptx)
+
+## Material anterior de cuatro sesiones
+
 **Datzin · De Linux a cloud native con AWS** — Alejandro Zárate  
 Cuatro sesiones de 2 horas
 
